@@ -1,5 +1,13 @@
 # 変更履歴 (CHANGELOG)
 
+## [v3.6.0] - 2026-08-05
+
+### 不具合修正 (Fixed)
+- **Android端末でのCSVファイル選択互換性の修復**:
+  - HTMLファイル選択要素の `accept` 属性に明確なMIMEタイプ (`text/csv`, `text/plain`, `application/vnd.ms-excel` 等) を追加し、Android標準ファイルピッカーでCSVファイルが選択不可（グレーアウト）になる問題を解消
+  - 非表示スタイルを `display: none` からアクセシブルな Visually-Hidden スタイル (`opacity: 0`, `position: absolute`) に変更し、Androidブラウザでタップ時にファイル選択ダイアログが確実に起動するよう改善
+  - ドロップエリア全体を `<label>` 要素化し、枠内のどこをタップしてもスムーズにファイルピッカーが開くように改善
+
 ## [v3.5.0] - 2026-08-05
 
 ### 不具合修正 (Fixed)
