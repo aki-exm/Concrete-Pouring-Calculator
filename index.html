@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>打設量計算支援アプリ</title>
+  <meta name="description" content="現場でスマホから素早くコンクリート打設量や生コン車台数を計算できる支援ツール">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- ヘッダー -->
+    <header class="app-header">
+      <div class="header-title">
+        <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5m-4 0h4"/>
+        </svg>
+        <h1>打設量計算支援</h1>
+      </div>
+      <div class="header-badge">PWA対応</div>
+    </header>
+
+    <!-- タブナビゲーション (5タブ) -->
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="tab-wall">
+        <span class="tab-icon">📐</span>
+        <span>竪壁</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-slab">
+        <span class="tab-icon">🟦</span>
+        <span>底板</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-csv">
+        <span class="tab-icon">🗺️</span>
+        <span>座標CSV</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-wall-db">
+        <span class="tab-icon">🏛️</span>
+        <span>擁壁DB</span>
+      </button>
+      <button class="tab-btn" data-tab="tab-truck">
+        <span class="tab-icon">🚚</span>
+        <span>生コン車</span>
+      </button>
+    </nav>
+
+    <!-- メインコンテンツ領域 -->
+    <main class="content-area">
+
+      <!-- タブ1: 竪壁（たてかべ）計算 -->
+      <section id="tab-wall" class="tab-content active">
+        <div class="card">
+          <h2 class="card-title">竪壁（台形断面）の体積計算</h2>
+          
+          <div class="input-grid">
+            <div class="input-group">
+              <label for="wall-height">高さ H (m)</label>
+              <input type="number" id="wall-height" step="0.1" placeholder="例: 2.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="wall-length">延長 L (m)</label>
+              <input type="number" id="wall-length" step="0.1" placeholder="例: 10.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="wall-w1">上幅 W1 (m)</label>
+              <input type="number" id="wall-w1" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="wall-w2">下幅 W2 (m)</label>
+              <input type="number" id="wall-w2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+            </div>
+            <div class="input-group full-width">
+              <label for="wall-loss">ロス率（割増） (%)</label>
+              <input type="number" id="wall-loss" step="0.1" value="5.0" inputmode="decimal">
+            </div>
+          </div>
+
+          <div class="result-box">
+            <div class="result-row">
+              <span class="result-label">断面面積:</span>
+              <span class="result-value" id="wall-area-res">0.00 m²</span>
+            </div>
+            <div class="result-row">
+              <span class="result-label">設計体積:</span>
+              <span class="result-value" id="wall-vol-net-res">0.00 m³</span>
+            </div>
+            <div class="result-row highlight">
+              <span class="result-label">必要体積 (ロス込):</span>
+              <span class="result-value" id="wall-vol-gross-res">0.00 m³</span>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-secondary" id="wall-clear-btn">クリア</button>
+            <button class="btn btn-primary" id="send-wall-to-truck-btn">生コン車計算へ送る 🚚</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ2: 底板（そこいた）計算 -->
+      <section id="tab-slab" class="tab-content">
+        <div class="card">
+          <h2 class="card-title">底板の体積計算</h2>
+
+          <div class="mode-switch-container margin-bottom-sm">
+            <span class="mode-label">計算方法:</span>
+            <div class="segmented-control">
+              <button class="segment-btn active" id="slab-mode-dim-btn">寸法 (幅・延長・厚み)</button>
+              <button class="segment-btn" id="slab-mode-area-btn">面積 × 厚み</button>
+            </div>
+          </div>
+          
+          <!-- 寸法モードの入力 -->
+          <div id="slab-dim-inputs" class="input-grid">
+            <div class="input-group">
+              <label for="slab-width">幅 W (m)</label>
+              <input type="number" id="slab-width" step="0.1" placeholder="例: 3.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="slab-length">延長 L (m)</label>
+              <input type="number" id="slab-length" step="0.1" placeholder="例: 15.00" inputmode="decimal">
+            </div>
+            <div class="input-group full-width">
+              <label for="slab-thickness">厚み T (m)</label>
+              <input type="number" id="slab-thickness" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+            </div>
+          </div>
+
+          <!-- 面積モードの入力 -->
+          <div id="slab-area-inputs" class="input-grid hidden">
+            <div class="input-group">
+              <label for="slab-area">面積 A (m²)</label>
+              <input type="number" id="slab-area" step="0.1" placeholder="例: 45.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="slab-thickness-2">厚み T (m)</label>
+              <input type="number" id="slab-thickness-2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+            </div>
+          </div>
+
+          <!-- ロス率 -->
+          <div class="input-grid">
+            <div class="input-group full-width">
+              <label for="slab-loss">ロス率（割増） (%)</label>
+              <input type="number" id="slab-loss" step="0.1" value="5.0" inputmode="decimal">
+            </div>
+          </div>
+
+          <!-- 計算結果カード -->
+          <div class="result-box">
+            <div class="result-row">
+              <span class="result-label">設計体積:</span>
+              <span class="result-value" id="slab-vol-net-res">0.00 m³</span>
+            </div>
+            <div class="result-row highlight">
+              <span class="result-label">必要体積 (ロス込):</span>
+              <span class="result-value" id="slab-vol-gross-res">0.00 m³</span>
+            </div>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-secondary" id="slab-clear-btn">クリア</button>
+            <button class="btn btn-primary" id="send-slab-to-truck-btn">生コン車計算へ送る 🚚</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ3: 座標CSV解析 -->
+      <section id="tab-csv" class="tab-content">
+        <div class="card">
+          <h2 class="card-title">座標CSV読み込み・解析</h2>
+          
+          <div class="csv-upload-area" id="csv-drop-zone">
+            <input type="file" id="csv-file-input" accept=".csv, .txt" class="file-input-hidden">
+            <label for="csv-file-input" class="csv-upload-label">
+              <span class="upload-icon">📁</span>
+              <span class="upload-text">CSVファイルを移動またはタップして選択</span>
+              <span class="upload-hint">フォーマット: 点名, X座標, Y座標</span>
+            </label>
+          </div>
+
+          <div id="csv-content-container" class="csv-content-container hidden">
+            <div class="mode-switch-container">
+              <span class="mode-label">計測モード:</span>
+              <div class="segmented-control">
+                <button class="segment-btn active" id="mode-length-btn">延長（総距離）</button>
+                <button class="segment-btn" id="mode-area-btn">面積（多角形）</button>
+              </div>
+            </div>
+
+            <div class="result-box csv-result">
+              <div class="result-row">
+                <span class="result-label">選択中の点数:</span>
+                <span class="result-value" id="csv-selected-count">0 点</span>
+              </div>
+              <div class="result-row highlight">
+                <span class="result-label" id="csv-calc-type-label">総延長:</span>
+                <span class="result-value" id="csv-calc-result-val">0.00 m</span>
+              </div>
+            </div>
+
+            <div class="reflect-actions">
+              <button class="btn btn-sm btn-outline" id="reflect-to-wall-btn">竪壁延長へ反映 ➔</button>
+              <button class="btn btn-sm btn-outline" id="reflect-to-slab-btn">底板延長へ反映 ➔</button>
+              <button class="btn btn-sm btn-outline hidden" id="reflect-to-slab-area-btn">底板面積へ反映 ➔</button>
+              <button class="btn btn-sm btn-primary active hidden" id="auto-sort-clockwise-btn">自動整列: ON 🔄</button>
+              <button class="btn btn-sm btn-secondary" id="delete-selected-points-btn">選択した点を削除 🗑️</button>
+            </div>
+
+            <div class="canvas-wrapper">
+              <div class="canvas-header">
+                <span>図面プレビュー (タップで選択)</span>
+                <div class="canvas-controls">
+                  <button class="btn-icon-sm" id="zoom-in-btn" title="拡大">➕</button>
+                  <button class="btn-icon-sm" id="zoom-out-btn" title="縮小">➖</button>
+                  <button class="btn-icon-sm" id="zoom-reset-btn" title="初期表示">🔄</button>
+                  <button class="btn-text-sm" id="clear-selection-btn">選択解除</button>
+                </div>
+              </div>
+              <canvas id="csv-canvas" width="600" height="400"></canvas>
+            </div>
+
+            <div class="table-wrapper">
+              <table class="data-table" id="csv-points-table">
+                <thead>
+                  <tr>
+                    <th>選択</th>
+                    <th>点名</th>
+                    <th>X座標</th>
+                    <th>Y座標</th>
+                  </tr>
+                </thead>
+                <tbody id="csv-points-tbody">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ4: 擁壁DB -->
+      <section id="tab-wall-db" class="tab-content">
+        <div class="card">
+          <h2 class="card-title">擁壁過去データ（DB）管理</h2>
+
+          <div class="db-actions-bar">
+            <input type="file" id="db-csv-file-input" accept=".csv, .txt" class="file-input-hidden">
+            <label for="db-csv-file-input" class="btn btn-sm btn-secondary">
+              <span>📥 CSV読み込み</span>
+            </label>
+            <button class="btn btn-sm btn-secondary" id="db-export-csv-btn">📤 CSV書き出し</button>
+          </div>
+
+          <hr class="divider">
+
+          <div class="section-subtitle">新規擁壁データの追加・書き込み</div>
+          <div class="input-grid">
+            <div class="input-group full-width">
+              <label for="db-input-name">規格名・型番</label>
+              <input type="text" id="db-input-name" placeholder="例: L型擁壁 H2000">
+            </div>
+            <div class="input-group">
+              <label for="db-input-total-h">総高さ (m)</label>
+              <input type="number" id="db-input-total-h" step="0.1" placeholder="例: 2.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="db-input-stem-h">底板上高さ H (m)</label>
+              <input type="number" id="db-input-stem-h" step="0.1" placeholder="例: 1.75" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="db-input-w1">上幅 W1 (m)</label>
+              <input type="number" id="db-input-w1" step="0.1" placeholder="例: 0.20" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="db-input-w2">下幅 W2 (m)</label>
+              <input type="number" id="db-input-w2" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+            </div>
+            <div class="input-group full-width">
+              <label for="db-input-slab-t">底板厚 T (m)</label>
+              <input type="number" id="db-input-slab-t" step="0.1" placeholder="例: 0.25" inputmode="decimal">
+            </div>
+          </div>
+          
+          <button class="btn btn-primary full-width-btn" id="db-add-item-btn">データベースに追加登録 ➕</button>
+
+          <hr class="divider">
+
+          <div class="section-subtitle">登録済み擁壁データ一覧</div>
+          <div class="input-group margin-bottom-sm">
+            <input type="text" id="db-search-input" placeholder="🔍 規格名で検索...">
+          </div>
+
+          <div id="db-selected-info-box" class="result-box db-selected-box hidden">
+            <div class="result-row highlight">
+              <span class="result-label">選択中:</span>
+              <span class="result-value" id="db-selected-name-val">-</span>
+            </div>
+            <div class="reflect-actions margin-top-xs">
+              <button class="btn btn-sm btn-primary" id="db-send-to-wall-btn">竪壁計算へ寸法を反映 ➔</button>
+              <button class="btn btn-sm btn-primary" id="db-send-to-slab-btn">底板計算へ厚みを反映 ➔</button>
+              <button class="btn btn-sm btn-secondary" id="db-delete-selected-btn">削除 🗑️</button>
+            </div>
+          </div>
+
+          <div class="table-wrapper db-table-wrapper">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>選択</th>
+                  <th>規格名</th>
+                  <th>底板上H</th>
+                  <th>上幅W1</th>
+                  <th>下幅W2</th>
+                  <th>底板厚T</th>
+                </tr>
+              </thead>
+              <tbody id="db-table-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- タブ5: 生コン車計算 -->
+      <section id="tab-truck" class="tab-content">
+        <div class="card">
+          <h2 class="card-title">生コン車 シミュレーション</h2>
+
+          <div class="section-subtitle">車両仕様設定</div>
+          <div class="input-grid">
+            <div class="input-group">
+              <label for="truck-large-cap">大型車容量 (m³)</label>
+              <input type="number" id="truck-large-cap" step="0.1" value="4.25" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="truck-small-cap">小型車容量 (m³)</label>
+              <input type="number" id="truck-small-cap" step="0.1" value="1.75" inputmode="decimal">
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <div class="section-subtitle">① 必要台数計算</div>
+          <div class="input-grid">
+            <div class="input-group full-width">
+              <label for="truck-target-vol">必要コンクリート量 (m³)</label>
+              <input type="number" id="truck-target-vol" step="0.1" placeholder="例: 12.50" inputmode="decimal">
+            </div>
+          </div>
+
+          <div class="result-box">
+            <div class="result-row highlight">
+              <span class="result-label">大型車 (4.25m³) のみ:</span>
+              <span class="result-value" id="truck-large-only-res">0 台 (待ち 0.00 m³)</span>
+            </div>
+            <div class="result-row highlight">
+              <span class="result-label">小型車 (1.75m³) のみ:</span>
+              <span class="result-value" id="truck-small-only-res">0 台 (待ち 0.00 m³)</span>
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <div class="section-subtitle">② n台での竪壁打設可能延長計算</div>
+          <div class="input-grid">
+            <div class="input-group">
+              <label for="truck-count-n">台数 n (台)</label>
+              <input type="number" id="truck-count-n" step="1" value="1" min="1" inputmode="numeric">
+            </div>
+            <div class="input-group">
+              <label for="truck-type-select">車両タイプ</label>
+              <select id="truck-type-select" class="select-input">
+                <option value="large">大型 (4.25m³)</option>
+                <option value="small">小型 (1.75m³)</option>
+              </select>
+            </div>
+            <div class="input-group full-width">
+              <label for="truck-wall-area-ref">竪壁の断面面積 (m²)</label>
+              <input type="number" id="truck-wall-area-ref" step="0.1" placeholder="竪壁タブから自動反映可" inputmode="decimal">
+            </div>
+          </div>
+
+          <div class="result-box">
+            <div class="result-row">
+              <span class="result-label">供給コンクリート量:</span>
+              <span class="result-value" id="truck-supply-vol-res">0.00 m³</span>
+            </div>
+            <div class="result-row highlight">
+              <span class="result-label">打設可能延長:</span>
+              <span class="result-value" id="truck-possible-length-res">0.00 m</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('Service Worker 登録成功:', reg.scope))
+          .catch(err => console.log('Service Worker 登録失敗:', err));
+      });
+    }
+  </script>
+</body>
+</html>
