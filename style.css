@@ -618,7 +618,16 @@ body {
 }
 
 .data-table tr.selected {
-  background-color: rgba(59, 130, 246, 0.15);
+  background-color: rgba(59, 130, 246, 0.25);
+}
+
+@keyframes flashRow {
+  0% { background-color: rgba(59, 130, 246, 0.65); }
+  100% { background-color: rgba(59, 130, 246, 0.25); }
+}
+
+.data-table tr.flash-active {
+  animation: flashRow 0.8s ease-out;
 }
 
 /* ディバイダー */

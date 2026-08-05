@@ -238,6 +238,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const reflectToSlabBtn = document.getElementById('reflect-to-slab-btn');
   const reflectToSlabAreaBtn = document.getElementById('reflect-to-slab-area-btn');
   const autoSortClockwiseBtn = document.getElementById('auto-sort-clockwise-btn');
+  const swapXyBtn = document.getElementById('swap-xy-btn');
   const deleteSelectedPointsBtn = document.getElementById('delete-selected-points-btn');
 
   const zoomInBtn = document.getElementById('zoom-in-btn');
@@ -310,6 +311,24 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCsvTable();
   });
 
+  // X ⇄ Y 座標反転ボタン
+  if (swapXyBtn) {
+    swapXyBtn.addEventListener('click', () => {
+      if (csvPoints.length === 0) {
+        alert('反転する座標データがありません。');
+        return;
+      }
+      csvPoints.forEach(p => {
+        const temp = p.x;
+        p.x = p.y;
+        p.y = temp;
+      });
+      updateCsvCalculation();
+      renderCsvTable();
+      showToast('X座標とY座標を反転・入れ替えました 🔀');
+    });
+  }
+
   function doClockwiseSort() {
     if (selectedPointIndices.length < 3) return;
 
@@ -366,6 +385,7 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.readAsText(file);
   }
 
+  // 柔軟な区切り文字・見出し自動判別ロジック
   function processCsvText(text) {
     const lines = text.split(/\r\n|\n|\r/);
     csvPoints = [];
@@ -374,25 +394,54 @@ document.addEventListener('DOMContentLoaded', () => {
     panX = 0;
     panY = 0;
 
-    lines.forEach((line, index) => {
+    let pointCount = 0;
+
+    lines.forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      const cols = trimmed.split(',').map(c => c.trim());
-      if (cols.length >= 3) {
-        const x = parseFloat(cols[1]);
-        const y = parseFloat(cols[2]);
-        if (!isNaN(x) && !isNaN(y)) {
+
+      // カンマ(,), タブ(\t), セミコロン(;), または複数の連続スペースで分割
+      const cols = trimmed.split(/[\t,;]+|\s{2,}/).map(c => c.trim()).filter(c => c !== '');
+      if (cols.length === 0) return;
+
+      // 見出し（ヘッダー）判定:
+      // もし数値カラムが1個以下の場合（例: "点名", "X", "Y" など）は無視
+      const numericCols = cols.map(c => parseFloat(c)).filter(v => !isNaN(v));
+      if (numericCols.length < 2) {
+        return; // ヘッダー行やタイトル行として無視
+      }
+
+      // パターン1: 1列目が文字列（非数値）の場合 (例: "P-1", 10.5, 20.3)
+      if (isNaN(parseFloat(cols[0]))) {
+        const ptName = cols[0];
+        const numVals = [];
+        cols.forEach((col, idx) => {
+          if (idx > 0 && !isNaN(parseFloat(col))) {
+            numVals.push(parseFloat(col));
+          }
+        });
+        if (numVals.length >= 2) {
+          pointCount++;
           csvPoints.push({
-            name: cols[0] || `P${index + 1}`,
-            x: x,
-            y: y
+            name: ptName,
+            x: numVals[0],
+            y: numVals[1]
           });
         }
+      } 
+      // パターン2: 1列目から数値の場合 (例: 10.5, 20.3)
+      else {
+        pointCount++;
+        csvPoints.push({
+          name: `P${pointCount}`,
+          x: numericCols[0],
+          y: numericCols[1]
+        });
       }
     });
 
     if (csvPoints.length === 0) {
-      alert('有効な座標データ（点名, X, Y）が見つかりませんでした。');
+      alert('有効な座標データが見つかりませんでした。\n対応形式: カンマ/タブ/スペース区切りの点名・X・Yデータ');
       return;
     }
 
@@ -401,11 +450,12 @@ document.addEventListener('DOMContentLoaded', () => {
     updateCsvCalculation();
   }
 
-  // 100%確実に状態同期させるデータ駆動型テーブル描画
-  function renderCsvTable() {
+  // 100%確実に状態同期させるデータ駆動型テーブル描画 (スクロール＆発光アニメーション同期機能付き)
+  function renderCsvTable(targetIdx = -1, source = '') {
     csvPointsTbody.innerHTML = '';
     csvPoints.forEach((pt, idx) => {
       const tr = document.createElement('tr');
+      tr.dataset.idx = idx;
       const isSelected = selectedPointIndices.includes(idx);
       if (isSelected) tr.classList.add('selected');
 
@@ -417,7 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
       checkbox.addEventListener('change', (e) => {
         e.stopPropagation();
-        togglePointSelection(idx);
+        togglePointSelection(idx, 'checkbox');
       });
 
       tdCheck.appendChild(checkbox);
@@ -426,10 +476,10 @@ document.addEventListener('DOMContentLoaded', () => {
       tdName.innerHTML = `<strong>${pt.name}</strong>`;
 
       const tdX = document.createElement('td');
-      tdX.textContent = pt.x.toFixed(2);
+      tdX.textContent = pt.x.toFixed(3);
 
       const tdY = document.createElement('td');
-      tdY.textContent = pt.y.toFixed(2);
+      tdY.textContent = pt.y.toFixed(3);
 
       tr.appendChild(tdCheck);
       tr.appendChild(tdName);
@@ -438,14 +488,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
       tr.addEventListener('click', (e) => {
         if (e.target.tagName === 'INPUT') return;
-        togglePointSelection(idx);
+        togglePointSelection(idx, 'row');
       });
 
       csvPointsTbody.appendChild(tr);
+
+      // キャンバスからのタップ選択時、テーブルの対応行へ移動し一瞬ハイライト
+      if (source === 'canvas' && idx === targetIdx) {
+        requestAnimationFrame(() => {
+          tr.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          tr.classList.add('flash-active');
+        });
+      }
     });
   }
 
-  function togglePointSelection(index) {
+  function togglePointSelection(index, source = 'table') {
     const pos = selectedPointIndices.indexOf(index);
     if (pos > -1) {
       selectedPointIndices.splice(pos, 1);
@@ -454,7 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     updateCsvCalculation();
-    renderCsvTable();
+    renderCsvTable(index, source);
   }
 
   document.getElementById('clear-selection-btn').addEventListener('click', () => {
@@ -502,7 +560,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const p2 = csvPoints[selectedPointIndices[i + 1]];
         resultValue += Math.hypot(p2.x - p1.x, p2.y - p1.y);
       }
-      csvCalcResultVal.textContent = `${resultValue.toFixed(2)} m`;
+      csvCalcResultVal.textContent = `${resultValue.toFixed(3)} m`;
     } else {
       if (isAutoSortClockwise && selectedPointIndices.length >= 3) {
         doClockwiseSort();
@@ -515,9 +573,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (selectedPointIndices.length >= 3) {
         currentPolygonPoints = selectedPointIndices.map(idx => csvPoints[idx]);
         resultValue = getPolygonArea(currentPolygonPoints);
-        csvCalcResultVal.textContent = `${resultValue.toFixed(2)} m²`;
+        csvCalcResultVal.textContent = `${resultValue.toFixed(3)} m²`;
       } else {
-        csvCalcResultVal.textContent = '0.00 m² (3点以上選択)';
+        csvCalcResultVal.textContent = '0.000 m² (3点以上選択)';
       }
     }
 
@@ -756,7 +814,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         if (closestIdx !== -1) {
-          togglePointSelection(closestIdx);
+          togglePointSelection(closestIdx, 'canvas');
         }
       }
     });
@@ -765,10 +823,10 @@ document.addEventListener('DOMContentLoaded', () => {
   reflectToWallBtn.addEventListener('click', () => {
     let val = parseFloat(csvCalcResultVal.textContent);
     if (!isNaN(val) && val > 0) {
-      wallL.value = val.toFixed(2);
+      wallL.value = val.toFixed(3);
       calculateWall();
       switchTab('tab-wall');
-      showToast(`竪壁の延長に ${val.toFixed(2)}m を反映しました`);
+      showToast(`竪壁の延長に ${val.toFixed(3)}m を反映しました`);
     } else {
       alert('有効な数値が選択されていません。');
     }
@@ -778,10 +836,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let val = parseFloat(csvCalcResultVal.textContent);
     if (!isNaN(val) && val > 0) {
       setSlabMode('dim');
-      slabL.value = val.toFixed(2);
+      slabL.value = val.toFixed(3);
       calculateSlab();
       switchTab('tab-slab');
-      showToast(`底板の延長に ${val.toFixed(2)}m を反映しました`);
+      showToast(`底板の延長に ${val.toFixed(3)}m を反映しました`);
     } else {
       alert('有効な数値が選択されていません。');
     }
@@ -791,10 +849,10 @@ document.addEventListener('DOMContentLoaded', () => {
     let val = parseFloat(csvCalcResultVal.textContent);
     if (!isNaN(val) && val > 0) {
       setSlabMode('area');
-      slabArea.value = val.toFixed(2);
+      slabArea.value = val.toFixed(3);
       calculateSlab();
       switchTab('tab-slab');
-      showToast(`底板の面積に ${val.toFixed(2)}m² を反映しました`);
+      showToast(`底板の面積に ${val.toFixed(3)}m² を反映しました`);
     } else {
       alert('有効な数値が選択されていません。');
     }

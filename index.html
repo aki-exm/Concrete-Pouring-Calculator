@@ -180,7 +180,7 @@
             <input type="file" id="csv-file-input" accept=".csv, .txt, text/csv, text/plain, text/x-csv, application/vnd.ms-excel, text/comma-separated-values" class="file-input-hidden">
             <span class="upload-icon">📁</span>
             <span class="upload-text">CSVファイルを移動またはタップして選択</span>
-            <span class="upload-hint">フォーマット: 点名, X座標, Y座標</span>
+            <span class="upload-hint">各種フォーマット対応: カンマ/タブ/スペース区切り・見出し自動判定</span>
           </label>
 
           <div id="csv-content-container" class="csv-content-container hidden">
@@ -208,6 +208,7 @@
               <button class="btn btn-sm btn-outline" id="reflect-to-slab-btn">底板延長へ反映 ➔</button>
               <button class="btn btn-sm btn-outline hidden" id="reflect-to-slab-area-btn">底板面積へ反映 ➔</button>
               <button class="btn btn-sm btn-primary active hidden" id="auto-sort-clockwise-btn">自動整列: ON 🔄</button>
+              <button class="btn btn-sm btn-secondary" id="swap-xy-btn">🔀 X ⇄ Y 反転</button>
               <button class="btn btn-sm btn-secondary" id="delete-selected-points-btn">選択した点を削除 🗑️</button>
             </div>
 
@@ -401,7 +402,7 @@
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v3.6.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v3.7.0</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>
