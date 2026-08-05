@@ -1,5 +1,20 @@
 # 変更履歴 (CHANGELOG)
 
+## [v4.0.0] - 2026-08-05
+
+### 変更・リファクタリング (Refactored)
+- **プロ仕様 ES Modules アーキテクチャへの全面刷新**:
+  - モノリシックな `app.js` (1,200行超) を機能ごとに専門化されたモジュール群 (`js/models/`, `js/storage/`, `js/ui/`, `js/main.js`) に全面分解
+  - ドメイン計算ロジック（`WallCalculator`, `SlabCalculator`, `TruckCalculator`, `CoordinateParser`, `RetainingWallDb`）をDOM表示から完全独立化
+  - 画面の文字列表示に依存して数値を再取得していた危険な計算アンチパターンを排除し、状態駆動（State-Driven）設計へ移行
+- **レンダリング性能向上とセキュリティ強化**:
+  - テーブル描画における `innerHTML` による全破棄・全再生成を廃止し、`DocumentFragment` と安全な `textContent` 差分構築によるXSS対策および高速化を実現
+  - 2D Canvas描画コンポーネント（`CanvasRenderer`）の責務分離とイベント制御の最適化
+- **ストレージ管理の互換移行機能追加**:
+  - `StorageManager` によるLocalStorageキーのバージョン管理および旧バージョンデータ（v3.5以前）からの自動バックアップ移行ロジックを導入
+- **PWA Service Worker キャッシュ設定の更新**:
+  - 分割された全JSモジュールファイルをオフラインキャッシュ対象に追加し、電波の届かない現場での完全動作を維持
+
 ## [v3.7.0] - 2026-08-05
 
 ### 追加 (Added)

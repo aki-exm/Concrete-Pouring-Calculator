@@ -1,12 +1,21 @@
-const CACHE_NAME = 'pour-calc-v1';
+const CACHE_NAME = 'pour-calc-v4.0';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
-  './app.js',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './js/main.js',
+  './js/models/WallCalculator.js',
+  './js/models/SlabCalculator.js',
+  './js/models/TruckCalculator.js',
+  './js/models/CoordinateParser.js',
+  './js/models/RetainingWallDb.js',
+  './js/storage/StorageManager.js',
+  './js/ui/Toast.js',
+  './js/ui/CanvasRenderer.js',
+  './js/ui/TableComponent.js',
   'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Outfit:wght@500;600;700&display=swap'
 ];
 

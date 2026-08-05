@@ -1,0 +1,728 @@
+/**
+ * コンクリート打設量計算支援アプリ
+ * メインアプリケーションエントリーポイント (ES Modules)
+ */
+
+import { WallCalculator } from './models/WallCalculator.js';
+import { SlabCalculator } from './models/SlabCalculator.js';
+import { TruckCalculator } from './models/TruckCalculator.js';
+import { CoordinateParser } from './models/CoordinateParser.js';
+import { RetainingWallDb } from './models/RetainingWallDb.js';
+
+import { StorageManager } from './storage/StorageManager.js';
+import { Toast } from './ui/Toast.js';
+import { CanvasRenderer } from './ui/CanvasRenderer.js';
+import { TableComponent } from './ui/TableComponent.js';
+
+document.addEventListener('DOMContentLoaded', () => {
+  const toast = new Toast('toast');
+
+  // ==========================================
+  // 1. タブナビゲーション制御
+  // ==========================================
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabContents = document.querySelectorAll('.tab-content');
+
+  function switchTab(tabId) {
+    tabButtons.forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === tabId);
+    });
+    tabContents.forEach(content => {
+      content.classList.toggle('active', content.id === tabId);
+    });
+    if (tabId === 'tab-csv') {
+      renderCsvCanvas();
+    }
+  }
+
+  tabButtons.forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // ==========================================
+  // 2. ① 竪壁（たてかべ）体積計算
+  // ==========================================
+  const wallH = document.getElementById('wall-height');
+  const wallL = document.getElementById('wall-length');
+  const wallW1 = document.getElementById('wall-w1');
+  const wallW2 = document.getElementById('wall-w2');
+  const wallLoss = document.getElementById('wall-loss');
+
+  const wallAreaRes = document.getElementById('wall-area-res');
+  const wallVolNetRes = document.getElementById('wall-vol-net-res');
+  const wallVolGrossRes = document.getElementById('wall-vol-gross-res');
+
+  let currentWallResult = { area: 0, volNet: 0, volGross: 0 };
+
+  function calculateWall() {
+    currentWallResult = WallCalculator.calculate({
+      height: wallH.value,
+      length: wallL.value,
+      w1: wallW1.value,
+      w2: wallW2.value,
+      loss: wallLoss.value
+    });
+
+    wallAreaRes.textContent = `${currentWallResult.area.toFixed(2)} m²`;
+    wallVolNetRes.textContent = `${currentWallResult.volNet.toFixed(2)} m³`;
+    wallVolGrossRes.textContent = `${currentWallResult.volGross.toFixed(2)} m³`;
+
+    saveAppState();
+  }
+
+  [wallH, wallL, wallW1, wallW2, wallLoss].forEach(input => {
+    input.addEventListener('input', calculateWall);
+  });
+
+  document.getElementById('wall-clear-btn').addEventListener('click', () => {
+    wallH.value = '';
+    wallL.value = '';
+    wallW1.value = '';
+    wallW2.value = '';
+    wallLoss.value = '5.0';
+    calculateWall();
+  });
+
+  document.getElementById('send-wall-to-truck-btn').addEventListener('click', () => {
+    const area = currentWallResult.area;
+    const volGross = currentWallResult.volGross;
+
+    document.getElementById('truck-target-vol').value = volGross > 0 ? volGross.toFixed(2) : '';
+    document.getElementById('truck-wall-area-ref').value = area > 0 ? area.toFixed(2) : '';
+
+    calculateTruck();
+    switchTab('tab-truck');
+    toast.show('竪壁のデータを生コン車計算に送りました 🚚');
+  });
+
+  // ==========================================
+  // 3. ② 底板（そこいた）体積計算
+  // ==========================================
+  let slabMode = 'dim';
+  const slabModeDimBtn = document.getElementById('slab-mode-dim-btn');
+  const slabModeAreaBtn = document.getElementById('slab-mode-area-btn');
+  const slabDimInputs = document.getElementById('slab-dim-inputs');
+  const slabAreaInputs = document.getElementById('slab-area-inputs');
+
+  const slabW = document.getElementById('slab-width');
+  const slabL = document.getElementById('slab-length');
+  const slabT = document.getElementById('slab-thickness');
+
+  const slabArea = document.getElementById('slab-area');
+  const slabT2 = document.getElementById('slab-thickness-2');
+
+  const slabLoss = document.getElementById('slab-loss');
+  const slabVolNetRes = document.getElementById('slab-vol-net-res');
+  const slabVolGrossRes = document.getElementById('slab-vol-gross-res');
+
+  let currentSlabResult = { volNet: 0, volGross: 0 };
+
+  function setSlabMode(mode) {
+    slabMode = mode;
+    if (mode === 'dim') {
+      slabModeDimBtn.classList.add('active');
+      slabModeAreaBtn.classList.remove('active');
+      slabDimInputs.classList.remove('hidden');
+      slabAreaInputs.classList.add('hidden');
+    } else {
+      slabModeAreaBtn.classList.add('active');
+      slabModeDimBtn.classList.remove('active');
+      slabAreaInputs.classList.remove('hidden');
+      slabDimInputs.classList.add('hidden');
+      if (slabT.value && !slabT2.value) slabT2.value = slabT.value;
+    }
+    calculateSlab();
+  }
+
+  slabModeDimBtn.addEventListener('click', () => setSlabMode('dim'));
+  slabModeAreaBtn.addEventListener('click', () => setSlabMode('area'));
+
+  function calculateSlab() {
+    currentSlabResult = SlabCalculator.calculate({
+      mode: slabMode,
+      width: slabW.value,
+      length: slabL.value,
+      thickness: slabMode === 'dim' ? slabT.value : slabT2.value,
+      area: slabArea.value,
+      loss: slabLoss.value
+    });
+
+    slabVolNetRes.textContent = `${currentSlabResult.volNet.toFixed(2)} m³`;
+    slabVolGrossRes.textContent = `${currentSlabResult.volGross.toFixed(2)} m³`;
+
+    saveAppState();
+  }
+
+  [slabW, slabL, slabT, slabArea, slabT2, slabLoss].forEach(input => {
+    input.addEventListener('input', calculateSlab);
+  });
+
+  document.getElementById('slab-clear-btn').addEventListener('click', () => {
+    slabW.value = '';
+    slabL.value = '';
+    slabT.value = '';
+    slabArea.value = '';
+    slabT2.value = '';
+    slabLoss.value = '5.0';
+    calculateSlab();
+  });
+
+  document.getElementById('send-slab-to-truck-btn').addEventListener('click', () => {
+    const volGross = currentSlabResult.volGross;
+    document.getElementById('truck-target-vol').value = volGross > 0 ? volGross.toFixed(2) : '';
+    calculateTruck();
+    switchTab('tab-truck');
+    toast.show('底板のデータを生コン車計算に送りました 🚚');
+  });
+
+  // ==========================================
+  // 4. ③ 座標CSV解析 ＆ Canvas描画
+  // ==========================================
+  let csvPoints = [];
+  let selectedPointIndices = [];
+  let csvCalcMode = 'length';
+  let isAutoSortClockwise = true;
+  let currentCalculatedValue = 0; // 数値状態管理
+
+  const csvFileInput = document.getElementById('csv-file-input');
+  const csvDropZone = document.getElementById('csv-drop-zone');
+  const csvContentContainer = document.getElementById('csv-content-container');
+  const csvPointsTbody = document.getElementById('csv-points-tbody');
+
+  const modeLengthBtn = document.getElementById('mode-length-btn');
+  const modeAreaBtn = document.getElementById('mode-area-btn');
+  const csvCalcTypeLabel = document.getElementById('csv-calc-type-label');
+  const csvCalcResultVal = document.getElementById('csv-calc-result-val');
+  const csvSelectedCount = document.getElementById('csv-selected-count');
+
+  const reflectToWallBtn = document.getElementById('reflect-to-wall-btn');
+  const reflectToSlabBtn = document.getElementById('reflect-to-slab-btn');
+  const reflectToSlabAreaBtn = document.getElementById('reflect-to-slab-area-btn');
+  const autoSortClockwiseBtn = document.getElementById('auto-sort-clockwise-btn');
+  const swapXyBtn = document.getElementById('swap-xy-btn');
+  const deleteSelectedPointsBtn = document.getElementById('delete-selected-points-btn');
+
+  const canvas = document.getElementById('csv-canvas');
+  const canvasRenderer = new CanvasRenderer(canvas, {
+    onPointSelect: (index) => togglePointSelection(index, 'canvas')
+  });
+
+  document.getElementById('zoom-in-btn').addEventListener('click', () => {
+    canvasRenderer.zoomIn();
+    renderCsvCanvas();
+  });
+
+  document.getElementById('zoom-out-btn').addEventListener('click', () => {
+    canvasRenderer.zoomOut();
+    renderCsvCanvas();
+  });
+
+  document.getElementById('zoom-reset-btn').addEventListener('click', () => {
+    canvasRenderer.resetView();
+    renderCsvCanvas();
+  });
+
+  modeLengthBtn.addEventListener('click', () => {
+    csvCalcMode = 'length';
+    modeLengthBtn.classList.add('active');
+    modeAreaBtn.classList.remove('active');
+
+    reflectToWallBtn.classList.remove('hidden');
+    reflectToSlabBtn.classList.remove('hidden');
+    reflectToSlabAreaBtn.classList.add('hidden');
+    autoSortClockwiseBtn.classList.add('hidden');
+
+    updateCsvCalculation();
+    renderCsvTable();
+  });
+
+  modeAreaBtn.addEventListener('click', () => {
+    csvCalcMode = 'area';
+    modeAreaBtn.classList.add('active');
+    modeLengthBtn.classList.remove('active');
+
+    reflectToWallBtn.classList.add('hidden');
+    reflectToSlabBtn.classList.add('hidden');
+    reflectToSlabAreaBtn.classList.remove('hidden');
+    autoSortClockwiseBtn.classList.remove('hidden');
+
+    updateCsvCalculation();
+    renderCsvTable();
+  });
+
+  autoSortClockwiseBtn.addEventListener('click', () => {
+    isAutoSortClockwise = !isAutoSortClockwise;
+    if (isAutoSortClockwise) {
+      autoSortClockwiseBtn.textContent = '自動整列: ON 🔄';
+      autoSortClockwiseBtn.classList.add('btn-primary', 'active');
+      autoSortClockwiseBtn.classList.remove('btn-outline');
+      toast.show('時計回り自動整列を ON にしました 🔄');
+    } else {
+      autoSortClockwiseBtn.textContent = '自動整列: OFF 🔄';
+      autoSortClockwiseBtn.classList.remove('btn-primary', 'active');
+      autoSortClockwiseBtn.classList.add('btn-outline');
+      toast.show('自動整列を OFF にしました (手動選択順)');
+    }
+    updateCsvCalculation();
+    renderCsvTable();
+  });
+
+  if (swapXyBtn) {
+    swapXyBtn.addEventListener('click', () => {
+      if (csvPoints.length === 0) {
+        alert('反転する座標データがありません。');
+        return;
+      }
+      csvPoints.forEach(p => {
+        const temp = p.x;
+        p.x = p.y;
+        p.y = temp;
+      });
+      updateCsvCalculation();
+      renderCsvTable();
+      toast.show('X座標とY座標を反転・入れ替えました 🔀');
+    });
+  }
+
+  csvFileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) parseCsvFile(file);
+  });
+
+  csvDropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    csvDropZone.classList.add('dragover');
+  });
+
+  csvDropZone.addEventListener('dragleave', () => {
+    csvDropZone.classList.remove('dragover');
+  });
+
+  csvDropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    csvDropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+      parseCsvFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  function parseCsvFile(file) {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      processCsvText(e.target.result);
+      toast.show(`${file.name} を読み込みました`);
+    };
+    reader.readAsText(file);
+  }
+
+  function processCsvText(text) {
+    csvPoints = CoordinateParser.parseText(text);
+    selectedPointIndices = [];
+    canvasRenderer.resetView();
+
+    if (csvPoints.length === 0) {
+      alert('有効な座標データが見つかりませんでした。\n対応形式: カンマ/タブ/スペース区切りの点名・X・Yデータ');
+      return;
+    }
+
+    csvContentContainer.classList.remove('hidden');
+    renderCsvTable();
+    updateCsvCalculation();
+  }
+
+  function renderCsvTable(targetIdx = -1, source = '') {
+    TableComponent.renderCsvTable(
+      csvPointsTbody,
+      csvPoints,
+      selectedPointIndices,
+      {
+        onToggleSelection: (idx, src) => togglePointSelection(idx, src)
+      },
+      targetIdx,
+      source
+    );
+  }
+
+  function togglePointSelection(index, source = 'table') {
+    const pos = selectedPointIndices.indexOf(index);
+    if (pos > -1) {
+      selectedPointIndices.splice(pos, 1);
+    } else {
+      selectedPointIndices.push(index);
+    }
+
+    updateCsvCalculation();
+    renderCsvTable(index, source);
+  }
+
+  document.getElementById('clear-selection-btn').addEventListener('click', () => {
+    selectedPointIndices = [];
+    updateCsvCalculation();
+    renderCsvTable();
+  });
+
+  deleteSelectedPointsBtn.addEventListener('click', () => {
+    if (selectedPointIndices.length === 0) {
+      alert('削除する点が選択されていません。');
+      return;
+    }
+
+    if (confirm(`選択中の ${selectedPointIndices.length} 点を削除してもよろしいですか？`)) {
+      csvPoints = csvPoints.filter((_, idx) => !selectedPointIndices.includes(idx));
+      selectedPointIndices = [];
+
+      updateCsvCalculation();
+      renderCsvTable();
+      toast.show('選択した座標点を削除しました 🗑️');
+    }
+  });
+
+  function updateCsvCalculation() {
+    csvSelectedCount.textContent = `${selectedPointIndices.length} 点`;
+    currentCalculatedValue = 0;
+    let polygonPoints = [];
+
+    if (csvCalcMode === 'length') {
+      csvCalcTypeLabel.textContent = '総延長 (折れ線):';
+      currentCalculatedValue = CoordinateParser.calculateTotalLength(csvPoints, selectedPointIndices);
+      csvCalcResultVal.textContent = `${currentCalculatedValue.toFixed(3)} m`;
+    } else {
+      if (isAutoSortClockwise && selectedPointIndices.length >= 3) {
+        selectedPointIndices = CoordinateParser.sortIndicesClockwise(csvPoints, selectedPointIndices);
+      }
+
+      csvCalcTypeLabel.textContent = isAutoSortClockwise 
+        ? `${selectedPointIndices.length}角形の面積 (自動整列):` 
+        : `${selectedPointIndices.length}角形の面積 (選択順):`;
+
+      if (selectedPointIndices.length >= 3) {
+        polygonPoints = selectedPointIndices.map(idx => csvPoints[idx]);
+        currentCalculatedValue = CoordinateParser.calculatePolygonArea(polygonPoints);
+        csvCalcResultVal.textContent = `${currentCalculatedValue.toFixed(3)} m²`;
+      } else {
+        csvCalcResultVal.textContent = '0.000 m² (3点以上選択)';
+      }
+    }
+
+    renderCsvCanvas(polygonPoints);
+  }
+
+  function renderCsvCanvas(polygonPoints = []) {
+    canvasRenderer.render(csvPoints, selectedPointIndices, csvCalcMode, polygonPoints);
+  }
+
+  // 画面テキストからの読み取りを排除し、安全な内部計算値から各入力欄へ反映
+  reflectToWallBtn.addEventListener('click', () => {
+    if (currentCalculatedValue > 0) {
+      wallL.value = currentCalculatedValue.toFixed(3);
+      calculateWall();
+      switchTab('tab-wall');
+      toast.show(`竪壁の延長に ${currentCalculatedValue.toFixed(3)}m を反映しました`);
+    } else {
+      alert('有効な数値が選択されていません。');
+    }
+  });
+
+  reflectToSlabBtn.addEventListener('click', () => {
+    if (currentCalculatedValue > 0) {
+      setSlabMode('dim');
+      slabL.value = currentCalculatedValue.toFixed(3);
+      calculateSlab();
+      switchTab('tab-slab');
+      toast.show(`底板の延長に ${currentCalculatedValue.toFixed(3)}m を反映しました`);
+    } else {
+      alert('有効な数値が選択されていません。');
+    }
+  });
+
+  reflectToSlabAreaBtn.addEventListener('click', () => {
+    if (currentCalculatedValue > 0) {
+      setSlabMode('area');
+      slabArea.value = currentCalculatedValue.toFixed(3);
+      calculateSlab();
+      switchTab('tab-slab');
+      toast.show(`底板の面積に ${currentCalculatedValue.toFixed(3)}m² を反映しました`);
+    } else {
+      alert('有効な数値が選択されていません。');
+    }
+  });
+
+  // ==========================================
+  // 5. ④ 擁壁DB
+  // ==========================================
+  const wallDb = new RetainingWallDb();
+  let selectedDbId = null;
+
+  const dbCsvFileInput = document.getElementById('db-csv-file-input');
+  const dbExportCsvBtn = document.getElementById('db-export-csv-btn');
+
+  const dbInputName = document.getElementById('db-input-name');
+  const dbInputTotalH = document.getElementById('db-input-total-h');
+  const dbInputStemH = document.getElementById('db-input-stem-h');
+  const dbInputW1 = document.getElementById('db-input-w1');
+  const dbInputW2 = document.getElementById('db-input-w2');
+  const dbInputSlabT = document.getElementById('db-input-slab-t');
+  const dbAddItemBtn = document.getElementById('db-add-item-btn');
+
+  const dbSearchInput = document.getElementById('db-search-input');
+  const dbTableTbody = document.getElementById('db-table-tbody');
+
+  const dbSelectedInfoBox = document.getElementById('db-selected-info-box');
+  const dbSelectedNameVal = document.getElementById('db-selected-name-val');
+  const dbSendToWallBtn = document.getElementById('db-send-to-wall-btn');
+  const dbSendToSlabBtn = document.getElementById('db-send-to-slab-btn');
+  const dbDeleteSelectedBtn = document.getElementById('db-delete-selected-btn');
+
+  function renderDbTable() {
+    const filtered = wallDb.search(dbSearchInput.value || '');
+    TableComponent.renderDbTable(dbTableTbody, filtered, selectedDbId, {
+      onSelectItem: (id) => selectDbItem(id)
+    });
+    updateDbSelectedView();
+  }
+
+  function selectDbItem(id) {
+    selectedDbId = id;
+    renderDbTable();
+  }
+
+  function updateDbSelectedView() {
+    const item = wallDb.getById(selectedDbId);
+    if (item) {
+      dbSelectedInfoBox.classList.remove('hidden');
+      dbSelectedNameVal.textContent = item.name;
+    } else {
+      dbSelectedInfoBox.classList.add('hidden');
+    }
+  }
+
+  dbSearchInput.addEventListener('input', renderDbTable);
+
+  dbAddItemBtn.addEventListener('click', () => {
+    const name = dbInputName.value.trim();
+    if (!name) {
+      alert('規格名・型番を入力してください。');
+      return;
+    }
+
+    const newItem = wallDb.addItem({
+      name: name,
+      totalH: dbInputTotalH.value,
+      stemH: dbInputStemH.value,
+      w1: dbInputW1.value,
+      w2: dbInputW2.value,
+      slabT: dbInputSlabT.value
+    });
+
+    selectedDbId = newItem.id;
+
+    dbInputName.value = '';
+    dbInputTotalH.value = '';
+    dbInputStemH.value = '';
+    dbInputW1.value = '';
+    dbInputW2.value = '';
+    dbInputSlabT.value = '';
+
+    StorageManager.saveDb(wallDb.items);
+    renderDbTable();
+    toast.show(`擁壁「${name}」を追加しました`);
+  });
+
+  dbDeleteSelectedBtn.addEventListener('click', () => {
+    if (!selectedDbId) return;
+    const item = wallDb.getById(selectedDbId);
+    if (!item) return;
+
+    if (confirm(`「${item.name}」を削除してもよろしいですか？`)) {
+      wallDb.removeItem(selectedDbId);
+      selectedDbId = null;
+      StorageManager.saveDb(wallDb.items);
+      renderDbTable();
+      toast.show('削除しました');
+    }
+  });
+
+  dbSendToWallBtn.addEventListener('click', () => {
+    const item = wallDb.getById(selectedDbId);
+    if (!item) return;
+
+    wallH.value = item.stemH > 0 ? item.stemH.toFixed(2) : '';
+    wallW1.value = item.w1 > 0 ? item.w1.toFixed(2) : '';
+    wallW2.value = item.w2 > 0 ? item.w2.toFixed(2) : '';
+
+    calculateWall();
+    switchTab('tab-wall');
+    toast.show(`「${item.name}」の寸法を竪壁計算に反映しました 📐`);
+  });
+
+  dbSendToSlabBtn.addEventListener('click', () => {
+    const item = wallDb.getById(selectedDbId);
+    if (!item) return;
+
+    setSlabMode('dim');
+    slabT.value = item.slabT > 0 ? item.slabT.toFixed(2) : '';
+
+    calculateSlab();
+    switchTab('tab-slab');
+    toast.show(`「${item.name}」の厚み (${item.slabT.toFixed(2)}m) を底板計算に反映しました 🟦`);
+  });
+
+  dbCsvFileInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (evt) => {
+      const added = wallDb.parseCsv(evt.target.result);
+      if (added > 0) {
+        StorageManager.saveDb(wallDb.items);
+        renderDbTable();
+        toast.show(`${file.name} から擁壁データを読み込みました`);
+      } else {
+        alert('有効な擁壁CSVデータが見つかりませんでした。\n形式: 規格名, 総高さ, 底板上高さ, 上幅, 下幅, 底板厚');
+      }
+    };
+    reader.readAsText(file);
+  });
+
+  dbExportCsvBtn.addEventListener('click', () => {
+    if (wallDb.items.length === 0) {
+      alert('書き出す擁壁データがありません。');
+      return;
+    }
+
+    const csvText = wallDb.exportCsv();
+    const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.setAttribute('href', url);
+    const nowStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    link.setAttribute('download', `擁壁データベース_${nowStr}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    toast.show('擁壁CSVを出力ダウンロードしました 📤');
+  });
+
+  function loadDbState() {
+    const saved = StorageManager.loadDb();
+    if (saved) {
+      wallDb.setItems(saved);
+    }
+    renderDbTable();
+  }
+
+  loadDbState();
+
+  // ==========================================
+  // 6. ⑤ 生コン車シミュレーション
+  // ==========================================
+  const truckLargeCap = document.getElementById('truck-large-cap');
+  const truckSmallCap = document.getElementById('truck-small-cap');
+  const truckTargetVol = document.getElementById('truck-target-vol');
+
+  const truckLargeOnlyRes = document.getElementById('truck-large-only-res');
+  const truckSmallOnlyRes = document.getElementById('truck-small-only-res');
+
+  const truckCountN = document.getElementById('truck-count-n');
+  const truckTypeSelect = document.getElementById('truck-type-select');
+  const truckWallAreaRef = document.getElementById('truck-wall-area-ref');
+
+  const truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
+  const truckPossibleLengthRes = document.getElementById('truck-possible-length-res');
+
+  function calculateTruck() {
+    const res = TruckCalculator.calculate({
+      largeCap: truckLargeCap.value,
+      smallCap: truckSmallCap.value,
+      targetVol: truckTargetVol.value,
+      countN: truckCountN.value,
+      truckType: truckTypeSelect.value,
+      wallArea: truckWallAreaRef.value
+    });
+
+    const targetVolNum = parseFloat(truckTargetVol.value) || 0;
+    if (targetVolNum > 0) {
+      truckLargeOnlyRes.textContent = res.largeRem > 0.001
+        ? `${res.largeCount} 台 ＋ 待ち ${res.largeRem.toFixed(2)} m³`
+        : `${res.largeCount} 台 (ピッタリ)`;
+
+      truckSmallOnlyRes.textContent = res.smallRem > 0.001
+        ? `${res.smallCount} 台 ＋ 待ち ${res.smallRem.toFixed(2)} m³`
+        : `${res.smallCount} 台 (ピッタリ)`;
+    } else {
+      truckLargeOnlyRes.textContent = '0 台 (待ち 0.00 m³)';
+      truckSmallOnlyRes.textContent = '0 台 (待ち 0.00 m³)';
+    }
+
+    truckSupplyVolRes.textContent = `${res.supplyVol.toFixed(2)} m³`;
+    truckPossibleLengthRes.textContent = (parseFloat(truckWallAreaRef.value) || 0) > 0 && res.supplyVol > 0
+      ? `${res.possibleLength.toFixed(2)} m`
+      : '0.00 m (断面面積を入力)';
+
+    saveAppState();
+  }
+
+  [truckLargeCap, truckSmallCap, truckTargetVol, truckCountN, truckTypeSelect, truckWallAreaRef].forEach(elem => {
+    elem.addEventListener('input', calculateTruck);
+    elem.addEventListener('change', calculateTruck);
+  });
+
+  // ==========================================
+  // 7. LocalStorage 自動保存＆復元
+  // ==========================================
+  function saveAppState() {
+    StorageManager.saveState({
+      wallH: wallH.value,
+      wallL: wallL.value,
+      wallW1: wallW1.value,
+      wallW2: wallW2.value,
+      wallLoss: wallLoss.value,
+      slabMode: slabMode,
+      slabW: slabW.value,
+      slabL: slabL.value,
+      slabT: slabT.value,
+      slabArea: slabArea.value,
+      slabT2: slabT2.value,
+      slabLoss: slabLoss.value,
+      truckLargeCap: truckLargeCap.value,
+      truckSmallCap: truckSmallCap.value,
+      truckTargetVol: truckTargetVol.value,
+      truckCountN: truckCountN.value,
+      truckTypeSelect: truckTypeSelect.value,
+      truckWallAreaRef: truckWallAreaRef.value
+    });
+  }
+
+  function loadAppState() {
+    const state = StorageManager.loadState();
+    if (!state) return;
+
+    if (state.wallH) wallH.value = state.wallH;
+    if (state.wallL) wallL.value = state.wallL;
+    if (state.wallW1) wallW1.value = state.wallW1;
+    if (state.wallW2) wallW2.value = state.wallW2;
+    if (state.wallLoss) wallLoss.value = state.wallLoss;
+
+    if (state.slabMode) setSlabMode(state.slabMode);
+    if (state.slabW) slabW.value = state.slabW;
+    if (state.slabL) slabL.value = state.slabL;
+    if (state.slabT) slabT.value = state.slabT;
+    if (state.slabArea) slabArea.value = state.slabArea;
+    if (state.slabT2) slabT2.value = state.slabT2;
+    if (state.slabLoss) slabLoss.value = state.slabLoss;
+
+    if (state.truckLargeCap) truckLargeCap.value = state.truckLargeCap;
+    if (state.truckSmallCap) truckSmallCap.value = state.truckSmallCap;
+    if (state.truckTargetVol) truckTargetVol.value = state.truckTargetVol;
+    if (state.truckCountN) truckCountN.value = state.truckCountN;
+    if (state.truckTypeSelect) truckTypeSelect.value = state.truckTypeSelect;
+    if (state.truckWallAreaRef) truckWallAreaRef.value = state.truckWallAreaRef;
+
+    calculateWall();
+    calculateSlab();
+    calculateTruck();
+  }
+
+  loadAppState();
+});

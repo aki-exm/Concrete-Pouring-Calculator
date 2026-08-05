@@ -35,6 +35,31 @@ L型擁壁 H2000,2.00,1.75,0.20,0.30,0.25
 ## 特長
 - **オフライン完全対応 (PWA)**: スマホのホーム画面に追加して電波の届かない現場でもアプリとして利用可能
 - **データの自動保存**: 前回の入力値や擁壁データベースをブラウザに自動保存
+- **プロ仕様のモジュール設計 (ES Modules)**: 計算モデル・UI描画・ストレージ管理が独立設計されており、保守性と拡張性が高い設計
+
+## ディレクトリ構成
+```text
+.
+├── index.html                  # アプリUI画面 (v4.0.0)
+├── style.css                   # デザインスタイルシート
+├── sw.js                       # PWA Service Worker (オフライン対応)
+├── CHANGELOG.md                # 変更履歴
+├── README.md                   # 本ドキュメント
+└── js/                         # アプリケーションロジック (ES Modules)
+     ├── main.js                # 全体統括エントリーポイント
+     ├── models/                # 純粋ドメイン計算モデル (DOM非依存)
+     │    ├── WallCalculator.js  # 竪壁体積計算
+     │    ├── SlabCalculator.js  # 底板体積計算
+     │    ├── TruckCalculator.js # 生コン車計算
+     │    ├── CoordinateParser.js# 座標CSV解析・距離・多角形面積計算
+     │    └── RetainingWallDb.js # 擁壁データベースモデル
+     ├── storage/               # 永続化管理
+     │    └── StorageManager.js # LocalStorage保存＆過去バージョン自動移行
+     └── ui/                    # UI描画コンポーネント
+          ├── CanvasRenderer.js # 2D Canvas図面描画＆パン・ズーム
+          ├── TableComponent.js # 高速＆セキュアテーブル描画
+          └── Toast.js          # 通知ヘルパー
+```
 
 ## GitHub Pages での公開手順（デプロイ）
 1. 本リポジトリを GitHub にプッシュします。
