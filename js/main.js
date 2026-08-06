@@ -46,13 +46,63 @@ document.addEventListener('DOMContentLoaded', () => {
   const wallL = document.getElementById('wall-length');
   const wallW1 = document.getElementById('wall-w1');
   const wallW2 = document.getElementById('wall-w2');
-  const wallLoss = document.getElementById('wall-loss');
 
+  // モーダル ＆ 設定要素
+  const wallSettingsBtn = document.getElementById('wall-settings-btn');
+  const wallSettingsModal = document.getElementById('wall-settings-modal');
+  const wallModalCloseBtn = document.getElementById('wall-modal-close-btn');
+  const wallModalSaveBtn = document.getElementById('wall-modal-save-btn');
+
+  const wallLossToggle = document.getElementById('wall-loss-toggle');
+  const wallLossInputs = document.getElementById('wall-loss-inputs');
+  const wallLossVal = document.getElementById('wall-loss-val');
+
+  const wallPumpToggle = document.getElementById('wall-pump-toggle');
+  const wallPumpInputs = document.getElementById('wall-pump-inputs');
+  const wallPumpVal = document.getElementById('wall-pump-val');
+
+  const wallHaunchToggle = document.getElementById('wall-haunch-toggle');
+  const wallHaunchInputs = document.getElementById('wall-haunch-inputs');
+  const wallHaunchH = document.getElementById('wall-haunch-h');
+  const wallHaunchL = document.getElementById('wall-haunch-l');
+  const wallHaunchN = document.getElementById('wall-haunch-n');
+
+  // 表示要素
   const wallAreaRes = document.getElementById('wall-area-res');
+  const wallHaunchRow = document.getElementById('wall-haunch-row');
+  const wallVolHaunchRes = document.getElementById('wall-vol-haunch-res');
   const wallVolNetRes = document.getElementById('wall-vol-net-res');
+  const wallPumpRow = document.getElementById('wall-pump-row');
+  const wallPumpAddRes = document.getElementById('wall-pump-add-res');
+  const wallGrossLabel = document.getElementById('wall-gross-label');
   const wallVolGrossRes = document.getElementById('wall-vol-gross-res');
 
-  let currentWallResult = { area: 0, volNet: 0, volGross: 0 };
+  let currentWallResult = { area: 0, volBase: 0, volHaunch: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
+
+  // モーダル開閉
+  function openWallModal() { wallSettingsModal.classList.remove('hidden'); }
+  function closeWallModal() { wallSettingsModal.classList.add('hidden'); }
+
+  wallSettingsBtn.addEventListener('click', openWallModal);
+  wallModalCloseBtn.addEventListener('click', closeWallModal);
+  wallModalSaveBtn.addEventListener('click', () => {
+    closeWallModal();
+    toast.show('竪壁の設定を保存・反映しました ⚙️');
+  });
+
+  // トグルスイッチ連動
+  wallLossToggle.addEventListener('change', () => {
+    wallLossInputs.classList.toggle('hidden', !wallLossToggle.checked);
+    calculateWall();
+  });
+  wallPumpToggle.addEventListener('change', () => {
+    wallPumpInputs.classList.toggle('hidden', !wallPumpToggle.checked);
+    calculateWall();
+  });
+  wallHaunchToggle.addEventListener('change', () => {
+    wallHaunchInputs.classList.toggle('hidden', !wallHaunchToggle.checked);
+    calculateWall();
+  });
 
   function calculateWall() {
     currentWallResult = WallCalculator.calculate({
@@ -60,17 +110,48 @@ document.addEventListener('DOMContentLoaded', () => {
       length: wallL.value,
       w1: wallW1.value,
       w2: wallW2.value,
-      loss: wallLoss.value
+      lossEnabled: wallLossToggle.checked,
+      loss: wallLossVal.value,
+      pumpEnabled: wallPumpToggle.checked,
+      pumpVolume: wallPumpVal.value,
+      haunchEnabled: wallHaunchToggle.checked,
+      haunchHeight: wallHaunchH.value,
+      haunchLength: wallHaunchL.value,
+      haunchCount: wallHaunchN.value
     });
 
     wallAreaRes.textContent = `${currentWallResult.area.toFixed(2)} m²`;
     wallVolNetRes.textContent = `${currentWallResult.volNet.toFixed(2)} m³`;
+
+    // 縦ハンチ体積表示
+    if (wallHaunchToggle.checked && currentWallResult.volHaunch > 0) {
+      wallHaunchRow.classList.remove('hidden');
+      wallVolHaunchRes.textContent = `+${currentWallResult.volHaunch.toFixed(2)} m³`;
+    } else {
+      wallHaunchRow.classList.add('hidden');
+    }
+
+    // ポンプ打ち加算表示
+    if (wallPumpToggle.checked && currentWallResult.pumpAdd > 0) {
+      wallPumpRow.classList.remove('hidden');
+      wallPumpAddRes.textContent = `+${currentWallResult.pumpAdd.toFixed(2)} m³`;
+    } else {
+      wallPumpRow.classList.add('hidden');
+    }
+
+    // ラベルおよび最終体積表示
+    const lossText = wallLossToggle.checked ? `ロス${wallLossVal.value}%込` : 'ロス無';
+    const pumpText = wallPumpToggle.checked ? '・ポンプ込' : '';
+    wallGrossLabel.textContent = `必要体積 (${lossText}${pumpText}):`;
     wallVolGrossRes.textContent = `${currentWallResult.volGross.toFixed(2)} m³`;
 
     saveAppState();
   }
 
-  [wallH, wallL, wallW1, wallW2, wallLoss].forEach(input => {
+  [
+    wallH, wallL, wallW1, wallW2,
+    wallLossVal, wallPumpVal, wallHaunchH, wallHaunchL, wallHaunchN
+  ].forEach(input => {
     input.addEventListener('input', calculateWall);
   });
 
@@ -79,7 +160,6 @@ document.addEventListener('DOMContentLoaded', () => {
     wallL.value = '';
     wallW1.value = '';
     wallW2.value = '';
-    wallLoss.value = '5.0';
     calculateWall();
   });
 
@@ -87,10 +167,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const area = currentWallResult.area;
     const volGross = currentWallResult.volGross;
 
-    document.getElementById('truck-target-vol').value = volGross > 0 ? volGross.toFixed(2) : '';
-    document.getElementById('truck-wall-area-ref').value = area > 0 ? area.toFixed(2) : '';
+    const truckTargetVol = document.getElementById('truck-target-vol');
+    const truckWallAreaRef = document.getElementById('truck-wall-area-ref');
+    if (truckTargetVol) truckTargetVol.value = volGross > 0 ? volGross.toFixed(2) : '';
+    if (truckWallAreaRef) truckWallAreaRef.value = area > 0 ? area.toFixed(2) : '';
 
-    calculateTruck();
+    if (typeof calculateTruck === 'function') calculateTruck();
     switchTab('tab-truck');
     toast.show('竪壁のデータを生コン車計算に送りました 🚚');
   });
@@ -111,11 +193,61 @@ document.addEventListener('DOMContentLoaded', () => {
   const slabArea = document.getElementById('slab-area');
   const slabT2 = document.getElementById('slab-thickness-2');
 
-  const slabLoss = document.getElementById('slab-loss');
+  // 底板 モーダル ＆ 設定要素
+  const slabSettingsBtn = document.getElementById('slab-settings-btn');
+  const slabSettingsModal = document.getElementById('slab-settings-modal');
+  const slabModalCloseBtn = document.getElementById('slab-modal-close-btn');
+  const slabModalSaveBtn = document.getElementById('slab-modal-save-btn');
+
+  const slabLossToggle = document.getElementById('slab-loss-toggle');
+  const slabLossInputs = document.getElementById('slab-loss-inputs');
+  const slabLossVal = document.getElementById('slab-loss-val');
+
+  const slabPumpToggle = document.getElementById('slab-pump-toggle');
+  const slabPumpInputs = document.getElementById('slab-pump-inputs');
+  const slabPumpVal = document.getElementById('slab-pump-val');
+
+  const slabHaunchToggle = document.getElementById('slab-haunch-toggle');
+  const slabHaunchInputs = document.getElementById('slab-haunch-inputs');
+  const slabHaunchH = document.getElementById('slab-haunch-h');
+  const slabHaunchL = document.getElementById('slab-haunch-l');
+  const slabHaunchN = document.getElementById('slab-haunch-n');
+
+  // 表示要素
+  const slabHaunchRow = document.getElementById('slab-haunch-row');
+  const slabVolHaunchRes = document.getElementById('slab-vol-haunch-res');
   const slabVolNetRes = document.getElementById('slab-vol-net-res');
+  const slabPumpRow = document.getElementById('slab-pump-row');
+  const slabPumpAddRes = document.getElementById('slab-pump-add-res');
+  const slabGrossLabel = document.getElementById('slab-gross-label');
   const slabVolGrossRes = document.getElementById('slab-vol-gross-res');
 
-  let currentSlabResult = { volNet: 0, volGross: 0 };
+  let currentSlabResult = { volBase: 0, volHaunch: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
+
+  // モーダル開閉
+  function openSlabModal() { slabSettingsModal.classList.remove('hidden'); }
+  function closeSlabModal() { slabSettingsModal.classList.add('hidden'); }
+
+  slabSettingsBtn.addEventListener('click', openSlabModal);
+  slabModalCloseBtn.addEventListener('click', closeSlabModal);
+  slabModalSaveBtn.addEventListener('click', () => {
+    closeSlabModal();
+    toast.show('底板の設定を保存・反映しました ⚙️');
+  });
+
+  // トグルスイッチ連動
+  slabLossToggle.addEventListener('change', () => {
+    slabLossInputs.classList.toggle('hidden', !slabLossToggle.checked);
+    calculateSlab();
+  });
+  slabPumpToggle.addEventListener('change', () => {
+    slabPumpInputs.classList.toggle('hidden', !slabPumpToggle.checked);
+    calculateSlab();
+  });
+  slabHaunchToggle.addEventListener('change', () => {
+    slabHaunchInputs.classList.toggle('hidden', !slabHaunchToggle.checked);
+    calculateSlab();
+  });
 
   function setSlabMode(mode) {
     slabMode = mode;
@@ -144,16 +276,47 @@ document.addEventListener('DOMContentLoaded', () => {
       length: slabL.value,
       thickness: slabMode === 'dim' ? slabT.value : slabT2.value,
       area: slabArea.value,
-      loss: slabLoss.value
+      lossEnabled: slabLossToggle.checked,
+      loss: slabLossVal.value,
+      pumpEnabled: slabPumpToggle.checked,
+      pumpVolume: slabPumpVal.value,
+      haunchEnabled: slabHaunchToggle.checked,
+      haunchHeight: slabHaunchH.value,
+      haunchLength: slabHaunchL.value,
+      haunchCount: slabHaunchN.value
     });
 
     slabVolNetRes.textContent = `${currentSlabResult.volNet.toFixed(2)} m³`;
+
+    // 縦ハンチ体積表示
+    if (slabHaunchToggle.checked && currentSlabResult.volHaunch > 0) {
+      slabHaunchRow.classList.remove('hidden');
+      slabVolHaunchRes.textContent = `+${currentSlabResult.volHaunch.toFixed(2)} m³`;
+    } else {
+      slabHaunchRow.classList.add('hidden');
+    }
+
+    // ポンプ打ち加算表示
+    if (slabPumpToggle.checked && currentSlabResult.pumpAdd > 0) {
+      slabPumpRow.classList.remove('hidden');
+      slabPumpAddRes.textContent = `+${currentSlabResult.pumpAdd.toFixed(2)} m³`;
+    } else {
+      slabPumpRow.classList.add('hidden');
+    }
+
+    // ラベルおよび最終体積表示
+    const lossText = slabLossToggle.checked ? `ロス${slabLossVal.value}%込` : 'ロス無';
+    const pumpText = slabPumpToggle.checked ? '・ポンプ込' : '';
+    slabGrossLabel.textContent = `必要体積 (${lossText}${pumpText}):`;
     slabVolGrossRes.textContent = `${currentSlabResult.volGross.toFixed(2)} m³`;
 
     saveAppState();
   }
 
-  [slabW, slabL, slabT, slabArea, slabT2, slabLoss].forEach(input => {
+  [
+    slabW, slabL, slabT, slabArea, slabT2,
+    slabLossVal, slabPumpVal, slabHaunchH, slabHaunchL, slabHaunchN
+  ].forEach(input => {
     input.addEventListener('input', calculateSlab);
   });
 
@@ -163,14 +326,15 @@ document.addEventListener('DOMContentLoaded', () => {
     slabT.value = '';
     slabArea.value = '';
     slabT2.value = '';
-    slabLoss.value = '5.0';
     calculateSlab();
   });
 
   document.getElementById('send-slab-to-truck-btn').addEventListener('click', () => {
     const volGross = currentSlabResult.volGross;
-    document.getElementById('truck-target-vol').value = volGross > 0 ? volGross.toFixed(2) : '';
-    calculateTruck();
+    const truckTargetVol = document.getElementById('truck-target-vol');
+    if (truckTargetVol) truckTargetVol.value = volGross > 0 ? volGross.toFixed(2) : '';
+
+    if (typeof calculateTruck === 'function') calculateTruck();
     switchTab('tab-truck');
     toast.show('底板のデータを生コン車計算に送りました 🚚');
   });
@@ -626,10 +790,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const truckCountN = document.getElementById('truck-count-n');
   const truckTypeSelect = document.getElementById('truck-type-select');
-  const truckWallAreaRef = document.getElementById('truck-wall-area-ref');
+  const truckWallH = document.getElementById('truck-wall-h');
+  const truckWallL = document.getElementById('truck-wall-l');
+  const truckWallW1 = document.getElementById('truck-wall-w1');
+  const truckWallW2 = document.getElementById('truck-wall-w2');
+  const truckImportWallBtn = document.getElementById('truck-import-wall-btn');
 
   const truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
-  const truckPossibleLengthRes = document.getElementById('truck-possible-length-res');
+  const truckPossibleHeightRes = document.getElementById('truck-possible-height-res');
+
+  // 竪壁タブからの条件一括取得
+  if (truckImportWallBtn) {
+    truckImportWallBtn.addEventListener('click', () => {
+      if (wallH.value) truckWallH.value = wallH.value;
+      if (wallL.value) truckWallL.value = wallL.value;
+      if (wallW1.value) truckWallW1.value = wallW1.value;
+      if (wallW2.value) truckWallW2.value = wallW2.value;
+      calculateTruck();
+      toast.show('竪壁タブから設計寸法（高さ・延長・幅）を取得しました 📥');
+    });
+  }
 
   function calculateTruck() {
     const res = TruckCalculator.calculate({
@@ -638,7 +818,10 @@ document.addEventListener('DOMContentLoaded', () => {
       targetVol: truckTargetVol.value,
       countN: truckCountN.value,
       truckType: truckTypeSelect.value,
-      wallArea: truckWallAreaRef.value
+      wallH: truckWallH ? truckWallH.value : 0,
+      wallW1: truckWallW1 ? truckWallW1.value : 0,
+      wallW2: truckWallW2 ? truckWallW2.value : 0,
+      wallL: truckWallL ? truckWallL.value : 0
     });
 
     const targetVolNum = parseFloat(truckTargetVol.value) || 0;
@@ -656,16 +839,32 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     truckSupplyVolRes.textContent = `${res.supplyVol.toFixed(2)} m³`;
-    truckPossibleLengthRes.textContent = (parseFloat(truckWallAreaRef.value) || 0) > 0 && res.supplyVol > 0
-      ? `${res.possibleLength.toFixed(2)} m`
-      : '0.00 m (断面面積を入力)';
+
+    const h0 = parseFloat(truckWallH ? truckWallH.value : 0) || 0;
+    if (res.possibleHeight > 0) {
+      if (res.isFull) {
+        const remText = res.remainderVol > 0 ? ` (完了・余剰 ${res.remainderVol.toFixed(2)}m³)` : ' (全高打設完了)';
+        truckPossibleHeightRes.textContent = `${res.possibleHeight.toFixed(2)} m${remText}`;
+      } else {
+        const h0Text = h0 > 0 ? ` (設計高さ ${h0.toFixed(2)}m のうち)` : '';
+        truckPossibleHeightRes.textContent = `${res.possibleHeight.toFixed(2)} m${h0Text}`;
+      }
+    } else {
+      truckPossibleHeightRes.textContent = '0.00 m (条件数値を入力)';
+    }
 
     saveAppState();
   }
 
-  [truckLargeCap, truckSmallCap, truckTargetVol, truckCountN, truckTypeSelect, truckWallAreaRef].forEach(elem => {
-    elem.addEventListener('input', calculateTruck);
-    elem.addEventListener('change', calculateTruck);
+  [
+    truckLargeCap, truckSmallCap, truckTargetVol,
+    truckCountN, truckTypeSelect,
+    truckWallH, truckWallL, truckWallW1, truckWallW2
+  ].forEach(elem => {
+    if (elem) {
+      elem.addEventListener('input', calculateTruck);
+      elem.addEventListener('change', calculateTruck);
+    }
   });
 
   // ==========================================
@@ -677,20 +876,39 @@ document.addEventListener('DOMContentLoaded', () => {
       wallL: wallL.value,
       wallW1: wallW1.value,
       wallW2: wallW2.value,
-      wallLoss: wallLoss.value,
+      wallLossEnabled: wallLossToggle.checked,
+      wallLossVal: wallLossVal.value,
+      wallPumpEnabled: wallPumpToggle.checked,
+      wallPumpVal: wallPumpVal.value,
+      wallHaunchEnabled: wallHaunchToggle.checked,
+      wallHaunchH: wallHaunchH.value,
+      wallHaunchL: wallHaunchL.value,
+      wallHaunchN: wallHaunchN.value,
+
       slabMode: slabMode,
       slabW: slabW.value,
       slabL: slabL.value,
       slabT: slabT.value,
       slabArea: slabArea.value,
       slabT2: slabT2.value,
-      slabLoss: slabLoss.value,
+      slabLossEnabled: slabLossToggle.checked,
+      slabLossVal: slabLossVal.value,
+      slabPumpEnabled: slabPumpToggle.checked,
+      slabPumpVal: slabPumpVal.value,
+      slabHaunchEnabled: slabHaunchToggle.checked,
+      slabHaunchH: slabHaunchH.value,
+      slabHaunchL: slabHaunchL.value,
+      slabHaunchN: slabHaunchN.value,
+
       truckLargeCap: truckLargeCap.value,
       truckSmallCap: truckSmallCap.value,
       truckTargetVol: truckTargetVol.value,
       truckCountN: truckCountN.value,
       truckTypeSelect: truckTypeSelect.value,
-      truckWallAreaRef: truckWallAreaRef.value
+      truckWallH: truckWallH ? truckWallH.value : '',
+      truckWallL: truckWallL ? truckWallL.value : '',
+      truckWallW1: truckWallW1 ? truckWallW1.value : '',
+      truckWallW2: truckWallW2 ? truckWallW2.value : ''
     });
   }
 
@@ -698,26 +916,68 @@ document.addEventListener('DOMContentLoaded', () => {
     const state = StorageManager.loadState();
     if (!state) return;
 
-    if (state.wallH) wallH.value = state.wallH;
-    if (state.wallL) wallL.value = state.wallL;
-    if (state.wallW1) wallW1.value = state.wallW1;
-    if (state.wallW2) wallW2.value = state.wallW2;
-    if (state.wallLoss) wallLoss.value = state.wallLoss;
+    if (state.wallH !== undefined) wallH.value = state.wallH;
+    if (state.wallL !== undefined) wallL.value = state.wallL;
+    if (state.wallW1 !== undefined) wallW1.value = state.wallW1;
+    if (state.wallW2 !== undefined) wallW2.value = state.wallW2;
+
+    if (state.wallLossEnabled !== undefined) {
+      wallLossToggle.checked = Boolean(state.wallLossEnabled);
+      wallLossInputs.classList.toggle('hidden', !wallLossToggle.checked);
+    }
+    if (state.wallLossVal !== undefined) wallLossVal.value = state.wallLossVal;
+
+    if (state.wallPumpEnabled !== undefined) {
+      wallPumpToggle.checked = Boolean(state.wallPumpEnabled);
+      wallPumpInputs.classList.toggle('hidden', !wallPumpToggle.checked);
+    }
+    if (state.wallPumpVal !== undefined) wallPumpVal.value = state.wallPumpVal;
+
+    if (state.wallHaunchEnabled !== undefined) {
+      wallHaunchToggle.checked = Boolean(state.wallHaunchEnabled);
+      wallHaunchInputs.classList.toggle('hidden', !wallHaunchToggle.checked);
+    }
+    if (state.wallHaunchH !== undefined) wallHaunchH.value = state.wallHaunchH;
+    if (state.wallHaunchL !== undefined) wallHaunchL.value = state.wallHaunchL;
+    if (state.wallHaunchN !== undefined) wallHaunchN.value = state.wallHaunchN;
 
     if (state.slabMode) setSlabMode(state.slabMode);
-    if (state.slabW) slabW.value = state.slabW;
-    if (state.slabL) slabL.value = state.slabL;
-    if (state.slabT) slabT.value = state.slabT;
-    if (state.slabArea) slabArea.value = state.slabArea;
-    if (state.slabT2) slabT2.value = state.slabT2;
-    if (state.slabLoss) slabLoss.value = state.slabLoss;
+    if (state.slabW !== undefined) slabW.value = state.slabW;
+    if (state.slabL !== undefined) slabL.value = state.slabL;
+    if (state.slabT !== undefined) slabT.value = state.slabT;
+    if (state.slabArea !== undefined) slabArea.value = state.slabArea;
+    if (state.slabT2 !== undefined) slabT2.value = state.slabT2;
+
+    if (state.slabLossEnabled !== undefined) {
+      slabLossToggle.checked = Boolean(state.slabLossEnabled);
+      slabLossInputs.classList.toggle('hidden', !slabLossToggle.checked);
+    }
+    if (state.slabLossVal !== undefined) slabLossVal.value = state.slabLossVal;
+
+    if (state.slabPumpEnabled !== undefined) {
+      slabPumpToggle.checked = Boolean(state.slabPumpEnabled);
+      slabPumpInputs.classList.toggle('hidden', !slabPumpToggle.checked);
+    }
+    if (state.slabPumpVal !== undefined) slabPumpVal.value = state.slabPumpVal;
+
+    if (state.slabHaunchEnabled !== undefined) {
+      slabHaunchToggle.checked = Boolean(state.slabHaunchEnabled);
+      slabHaunchInputs.classList.toggle('hidden', !slabHaunchToggle.checked);
+    }
+    if (state.slabHaunchH !== undefined) slabHaunchH.value = state.slabHaunchH;
+    if (state.slabHaunchL !== undefined) slabHaunchL.value = state.slabHaunchL;
+    if (state.slabHaunchN !== undefined) slabHaunchN.value = state.slabHaunchN;
 
     if (state.truckLargeCap) truckLargeCap.value = state.truckLargeCap;
     if (state.truckSmallCap) truckSmallCap.value = state.truckSmallCap;
     if (state.truckTargetVol) truckTargetVol.value = state.truckTargetVol;
     if (state.truckCountN) truckCountN.value = state.truckCountN;
     if (state.truckTypeSelect) truckTypeSelect.value = state.truckTypeSelect;
-    if (state.truckWallAreaRef) truckWallAreaRef.value = state.truckWallAreaRef;
+
+    if (state.truckWallH !== undefined && truckWallH) truckWallH.value = state.truckWallH;
+    if (state.truckWallL !== undefined && truckWallL) truckWallL.value = state.truckWallL;
+    if (state.truckWallW1 !== undefined && truckWallW1) truckWallW1.value = state.truckWallW1;
+    if (state.truckWallW2 !== undefined && truckWallW2) truckWallW2.value = state.truckWallW2;
 
     calculateWall();
     calculateSlab();

@@ -5,7 +5,7 @@
 export class CoordinateParser {
   /**
    * テキストデータから座標点配列を取得する
-   * カンマ、タブ、セミコロン、連続スペースに対応し、見出し行を自動判定して除去する
+   * 1列目を点名、2列目をX座標、3列目をY座標として厳密に読み込む（見出し行は自動判定してスキップ）
    * @param {string} text - ファイル内容のテキスト
    * @returns {Array<{name: string, x: number, y: number}>}
    */
@@ -14,49 +14,31 @@ export class CoordinateParser {
 
     const lines = text.split(/\r\n|\n|\r/);
     const points = [];
-    let pointCount = 0;
 
     lines.forEach((line) => {
       const trimmed = line.trim();
       if (!trimmed) return;
 
-      // 区切り文字分割（タブ、カンマ、セミコロン、2つ以上の連続スペース）
-      const cols = trimmed.split(/[\t,;]+|\s{2,}/).map(c => c.trim()).filter(c => c !== '');
-      if (cols.length === 0) return;
+      // 区切り文字分割（カンマ、タブ、セミコロン、1つ以上のスペース）
+      const cols = trimmed.split(/[\t,;]+|\s+/).map(c => c.trim()).filter(c => c !== '');
 
-      // 数値カラム判定 (見出し行の自動検出)
-      const numericCols = cols.map(c => parseFloat(c)).filter(v => !isNaN(v));
-      if (numericCols.length < 2) {
-        return; // 数値が2個未満の行は見出し・タイトル行としてスキップ
+      // 1列目:点名, 2列目:X座標, 3列目:Y座標 を想定するため、最低3列必要
+      if (cols.length < 3) return;
+
+      const ptName = cols[0];
+      const xVal = parseFloat(cols[1]);
+      const yVal = parseFloat(cols[2]);
+
+      // 2列目(X座標)または3列目(Y座標)が数値でない場合（見出し行「点名, X, Y」など）はスキップ
+      if (isNaN(xVal) || isNaN(yVal)) {
+        return;
       }
 
-      // パターン1: 1列目が文字列（点名）
-      if (isNaN(parseFloat(cols[0]))) {
-        const ptName = cols[0];
-        const numVals = [];
-        cols.forEach((col, idx) => {
-          if (idx > 0 && !isNaN(parseFloat(col))) {
-            numVals.push(parseFloat(col));
-          }
-        });
-        if (numVals.length >= 2) {
-          pointCount++;
-          points.push({
-            name: ptName,
-            x: numVals[0],
-            y: numVals[1]
-          });
-        }
-      }
-      // パターン2: 1列目から数値の場合（点名自動採番: P1, P2...）
-      else {
-        pointCount++;
-        points.push({
-          name: `P${pointCount}`,
-          x: numericCols[0],
-          y: numericCols[1]
-        });
-      }
+      points.push({
+        name: ptName,
+        x: xVal,
+        y: yVal
+      });
     });
 
     return points;

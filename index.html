@@ -56,7 +56,10 @@
       <!-- タブ1: 竪壁（たてかべ）計算 -->
       <section id="tab-wall" class="tab-content active">
         <div class="card">
-          <h2 class="card-title">竪壁（台形断面）の体積計算</h2>
+          <div class="card-header-with-action">
+            <h2 class="card-title">竪壁（台形断面）の体積計算</h2>
+            <button class="btn btn-sm btn-secondary" id="wall-settings-btn">⚙️ 設定</button>
+          </div>
           
           <div class="input-grid">
             <div class="input-group">
@@ -75,10 +78,6 @@
               <label for="wall-w2">下幅 W2 (m)</label>
               <input type="number" id="wall-w2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
             </div>
-            <div class="input-group full-width">
-              <label for="wall-loss">ロス率（割増） (%)</label>
-              <input type="number" id="wall-loss" step="0.1" value="5.0" inputmode="decimal">
-            </div>
           </div>
 
           <div class="result-box">
@@ -86,12 +85,20 @@
               <span class="result-label">断面面積:</span>
               <span class="result-value" id="wall-area-res">0.00 m²</span>
             </div>
+            <div class="result-row hidden" id="wall-haunch-row">
+              <span class="result-label">縦ハンチ体積:</span>
+              <span class="result-value" id="wall-vol-haunch-res">0.00 m³</span>
+            </div>
             <div class="result-row">
               <span class="result-label">設計体積:</span>
               <span class="result-value" id="wall-vol-net-res">0.00 m³</span>
             </div>
+            <div class="result-row hidden" id="wall-pump-row">
+              <span class="result-label">ポンプ打ち加算:</span>
+              <span class="result-value" id="wall-pump-add-res">+0.30 m³</span>
+            </div>
             <div class="result-row highlight">
-              <span class="result-label">必要体積 (ロス込):</span>
+              <span class="result-label" id="wall-gross-label">必要体積 (ロス込):</span>
               <span class="result-value" id="wall-vol-gross-res">0.00 m³</span>
             </div>
           </div>
@@ -106,7 +113,10 @@
       <!-- タブ2: 底板（そこいた）計算 -->
       <section id="tab-slab" class="tab-content">
         <div class="card">
-          <h2 class="card-title">底板の体積計算</h2>
+          <div class="card-header-with-action">
+            <h2 class="card-title">底板の体積計算</h2>
+            <button class="btn btn-sm btn-secondary" id="slab-settings-btn">⚙️ 設定</button>
+          </div>
 
           <div class="mode-switch-container margin-bottom-sm">
             <span class="mode-label">計算方法:</span>
@@ -144,22 +154,22 @@
             </div>
           </div>
 
-          <!-- ロス率 -->
-          <div class="input-grid">
-            <div class="input-group full-width">
-              <label for="slab-loss">ロス率（割増） (%)</label>
-              <input type="number" id="slab-loss" step="0.1" value="5.0" inputmode="decimal">
-            </div>
-          </div>
-
           <!-- 計算結果カード -->
           <div class="result-box">
+            <div class="result-row hidden" id="slab-haunch-row">
+              <span class="result-label">縦ハンチ体積:</span>
+              <span class="result-value" id="slab-vol-haunch-res">0.00 m³</span>
+            </div>
             <div class="result-row">
               <span class="result-label">設計体積:</span>
               <span class="result-value" id="slab-vol-net-res">0.00 m³</span>
             </div>
+            <div class="result-row hidden" id="slab-pump-row">
+              <span class="result-label">ポンプ打ち加算:</span>
+              <span class="result-value" id="slab-pump-add-res">+0.30 m³</span>
+            </div>
             <div class="result-row highlight">
-              <span class="result-label">必要体積 (ロス込):</span>
+              <span class="result-label" id="slab-gross-label">必要体積 (ロス込):</span>
               <span class="result-value" id="slab-vol-gross-res">0.00 m³</span>
             </div>
           </div>
@@ -180,7 +190,7 @@
             <input type="file" id="csv-file-input" accept=".csv, .txt, text/csv, text/plain, text/x-csv, application/vnd.ms-excel, text/comma-separated-values" class="file-input-hidden">
             <span class="upload-icon">📁</span>
             <span class="upload-text">CSVファイルを移動またはタップして選択</span>
-            <span class="upload-hint">各種フォーマット対応: カンマ/タブ/スペース区切り・見出し自動判定</span>
+            <span class="upload-hint">1列目:点名 / 2列目:X座標 / 3列目:Y座標（カンマ/タブ/スペース区切り）</span>
           </label>
 
           <div id="csv-content-container" class="csv-content-container hidden">
@@ -366,7 +376,11 @@
 
           <hr class="divider">
 
-          <div class="section-subtitle">② n台での竪壁打設可能延長計算</div>
+          <div class="card-header-with-action mt-md">
+            <div class="section-subtitle">② n台での竪壁打設可能高さ計算</div>
+            <button class="btn btn-sm btn-secondary" id="truck-import-wall-btn">📥 竪壁タブから取得</button>
+          </div>
+
           <div class="input-grid">
             <div class="input-group">
               <label for="truck-count-n">台数 n (台)</label>
@@ -379,9 +393,21 @@
                 <option value="small">小型 (1.75m³)</option>
               </select>
             </div>
-            <div class="input-group full-width">
-              <label for="truck-wall-area-ref">竪壁の断面面積 (m²)</label>
-              <input type="number" id="truck-wall-area-ref" step="0.1" placeholder="竪壁タブから自動反映可" inputmode="decimal">
+            <div class="input-group">
+              <label for="truck-wall-h">設計高さ H (m)</label>
+              <input type="number" id="truck-wall-h" step="0.1" placeholder="例: 2.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="truck-wall-l">延長 L (m)</label>
+              <input type="number" id="truck-wall-l" step="0.1" placeholder="例: 10.00" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="truck-wall-w1">上幅 W1 (m)</label>
+              <input type="number" id="truck-wall-w1" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+            </div>
+            <div class="input-group">
+              <label for="truck-wall-w2">下幅 W2 (m)</label>
+              <input type="number" id="truck-wall-w2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
             </div>
           </div>
 
@@ -391,8 +417,8 @@
               <span class="result-value" id="truck-supply-vol-res">0.00 m³</span>
             </div>
             <div class="result-row highlight">
-              <span class="result-label">打設可能延長:</span>
-              <span class="result-value" id="truck-possible-length-res">0.00 m</span>
+              <span class="result-label">打設可能高さ:</span>
+              <span class="result-value" id="truck-possible-height-res">0.00 m</span>
             </div>
           </div>
         </div>
@@ -400,9 +426,159 @@
 
     </main>
 
+    <!-- 竪壁 設定モーダル -->
+    <div id="wall-settings-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">⚙️ 竪壁の計算設定</h3>
+          <button class="modal-close-btn" id="wall-modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <!-- ロス率 -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">ロス率（割増）計算</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="wall-loss-toggle" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs" id="wall-loss-inputs">
+              <div class="input-group full-width">
+                <label for="wall-loss-val">ロス率 (%)</label>
+                <input type="number" id="wall-loss-val" step="0.1" value="5.0" inputmode="decimal">
+              </div>
+            </div>
+          </div>
+
+          <!-- ポンプ打ち -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">ポンプ打ち</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="wall-pump-toggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs hidden" id="wall-pump-inputs">
+              <div class="input-group full-width">
+                <label for="wall-pump-val">ポンプ打ち加算量 (m³)</label>
+                <input type="number" id="wall-pump-val" step="0.05" value="0.30" inputmode="decimal">
+              </div>
+            </div>
+          </div>
+
+          <!-- 縦ハンチ -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">縦ハンチ</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="wall-haunch-toggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs hidden" id="wall-haunch-inputs">
+              <div class="input-grid">
+                <div class="input-group">
+                  <label for="wall-haunch-h">高さ (m)</label>
+                  <input type="number" id="wall-haunch-h" step="0.1" placeholder="例: 1.50" inputmode="decimal">
+                </div>
+                <div class="input-group">
+                  <label for="wall-haunch-l">入隅からの長さ (m)</label>
+                  <input type="number" id="wall-haunch-l" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+                </div>
+                <div class="input-group full-width">
+                  <label for="wall-haunch-n">(n) 箇所</label>
+                  <input type="number" id="wall-haunch-n" step="1" min="1" value="1" inputmode="numeric">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary full-width" id="wall-modal-save-btn">設定を反映する</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 底板 設定モーダル -->
+    <div id="slab-settings-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">⚙️ 底板の計算設定</h3>
+          <button class="modal-close-btn" id="slab-modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <!-- ロス率 -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">ロス率（割増）計算</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="slab-loss-toggle" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs" id="slab-loss-inputs">
+              <div class="input-group full-width">
+                <label for="slab-loss-val">ロス率 (%)</label>
+                <input type="number" id="slab-loss-val" step="0.1" value="5.0" inputmode="decimal">
+              </div>
+            </div>
+          </div>
+
+          <!-- ポンプ打ち -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">ポンプ打ち</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="slab-pump-toggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs hidden" id="slab-pump-inputs">
+              <div class="input-group full-width">
+                <label for="slab-pump-val">ポンプ打ち加算量 (m³)</label>
+                <input type="number" id="slab-pump-val" step="0.05" value="0.30" inputmode="decimal">
+              </div>
+            </div>
+          </div>
+
+          <!-- 縦ハンチ -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">縦ハンチ</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="slab-haunch-toggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs hidden" id="slab-haunch-inputs">
+              <div class="input-grid">
+                <div class="input-group">
+                  <label for="slab-haunch-h">高さ (m)</label>
+                  <input type="number" id="slab-haunch-h" step="0.1" placeholder="例: 1.50" inputmode="decimal">
+                </div>
+                <div class="input-group">
+                  <label for="slab-haunch-l">入隅からの長さ (m)</label>
+                  <input type="number" id="slab-haunch-l" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+                </div>
+                <div class="input-group full-width">
+                  <label for="slab-haunch-n">(n) 箇所</label>
+                  <input type="number" id="slab-haunch-n" step="1" min="1" value="1" inputmode="numeric">
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary full-width" id="slab-modal-save-btn">設定を反映する</button>
+        </div>
+      </div>
+    </div>
+
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.0.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.3.0</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>
