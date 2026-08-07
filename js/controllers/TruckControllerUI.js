@@ -1,0 +1,254 @@
+import { TruckCalculator } from '../models/TruckCalculator.js';
+
+/**
+ * 生コン車計算タブUIコントローラー
+ */
+export class TruckControllerUI {
+  constructor({ toast, onStateChange }) {
+    this.toast = toast;
+    this.onStateChange = onStateChange;
+
+    // ハンチ等の連動用パラメータ保持
+    this.haunchParams = {
+      haunchEnabled: false,
+      haunchHeight: 0,
+      haunchLength: 0,
+      haunchCount: 0,
+      slabHaunchEnabled: false,
+      slabHaunchSize: 0
+    };
+
+    this.initElements();
+    this.initEvents();
+  }
+
+  initElements() {
+    this.truckLargeCap = document.getElementById('truck-large-cap');
+    this.truckSmallCap = document.getElementById('truck-small-cap');
+    this.truckTargetVol = document.getElementById('truck-target-vol');
+
+    this.truckLargeOnlyRes = document.getElementById('truck-large-only-res');
+    this.truckSmallOnlyRes = document.getElementById('truck-small-only-res');
+
+    this.truckCountN = document.getElementById('truck-count-n');
+    this.truckTypeSelect = document.getElementById('truck-type-select');
+
+    this.truckWallH = document.getElementById('truck-wall-h');
+    this.truckWallL = document.getElementById('truck-wall-l');
+    this.truckWallW1 = document.getElementById('truck-wall-w1');
+    this.truckWallW2 = document.getElementById('truck-wall-w2');
+    this.truckImportWallBtn = document.getElementById('truck-import-wall-btn');
+
+    this.truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
+    this.truckPossibleHeightRes = document.getElementById('truck-possible-height-res');
+
+    this.truckLargeLabel = document.getElementById('truck-large-label');
+    this.truckSmallLabel = document.getElementById('truck-small-label');
+    this.truckOptLarge = document.getElementById('truck-opt-large');
+    this.truckOptSmall = document.getElementById('truck-opt-small');
+
+    this.truckSettingsBtn = document.getElementById('truck-settings-btn');
+    this.truckSettingsModal = document.getElementById('truck-settings-modal');
+    this.truckModalCloseBtn = document.getElementById('truck-modal-close-btn');
+    this.truckModalSaveBtn = document.getElementById('truck-modal-save-btn');
+    this.modalTruckLargeCap = document.getElementById('modal-truck-large-cap');
+    this.modalTruckSmallCap = document.getElementById('modal-truck-small-cap');
+
+    this.truckClearBtn = document.getElementById('truck-clear-btn');
+  }
+
+  initEvents() {
+    if (this.truckSettingsBtn && this.truckSettingsModal) {
+      this.truckSettingsBtn.addEventListener('click', () => {
+        if (this.modalTruckLargeCap && this.truckLargeCap) this.modalTruckLargeCap.value = this.truckLargeCap.value;
+        if (this.modalTruckSmallCap && this.truckSmallCap) this.modalTruckSmallCap.value = this.truckSmallCap.value;
+        this.truckSettingsModal.classList.remove('hidden');
+      });
+
+      if (this.truckModalCloseBtn) {
+        this.truckModalCloseBtn.addEventListener('click', () => {
+          this.truckSettingsModal.classList.add('hidden');
+        });
+      }
+
+      this.truckSettingsModal.addEventListener('click', (e) => {
+        if (e.target === this.truckSettingsModal) this.truckSettingsModal.classList.add('hidden');
+      });
+
+      if (this.truckModalSaveBtn) {
+        this.truckModalSaveBtn.addEventListener('click', () => {
+          if (this.modalTruckLargeCap && this.truckLargeCap) this.truckLargeCap.value = this.modalTruckLargeCap.value;
+          if (this.modalTruckSmallCap && this.truckSmallCap) this.truckSmallCap.value = this.modalTruckSmallCap.value;
+          this.truckSettingsModal.classList.add('hidden');
+          this.updateLabels();
+          this.calculate();
+          if (this.toast) this.toast.show('生コン車の車両容量設定を更新しました 🚚');
+        });
+      }
+
+      document.querySelectorAll('.truck-preset-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const target = e.currentTarget.dataset.target;
+          const val = e.currentTarget.dataset.val;
+          if (target === 'large' && this.modalTruckLargeCap) {
+            this.modalTruckLargeCap.value = val;
+          } else if (target === 'small' && this.modalTruckSmallCap) {
+            this.modalTruckSmallCap.value = val;
+          }
+        });
+      });
+    }
+
+    [
+      this.truckLargeCap, this.truckSmallCap, this.truckTargetVol,
+      this.truckCountN, this.truckTypeSelect,
+      this.truckWallH, this.truckWallL, this.truckWallW1, this.truckWallW2
+    ].forEach(elem => {
+      if (elem) {
+        elem.addEventListener('input', () => this.calculate());
+        elem.addEventListener('change', () => this.calculate());
+      }
+    });
+
+    if (this.truckClearBtn) {
+      this.truckClearBtn.addEventListener('click', () => this.clear());
+    }
+  }
+
+  updateLabels() {
+    const lCap = parseFloat(this.truckLargeCap ? this.truckLargeCap.value : 4.25) || 4.25;
+    const sCap = parseFloat(this.truckSmallCap ? this.truckSmallCap.value : 1.75) || 1.75;
+    if (this.truckLargeLabel) this.truckLargeLabel.textContent = `大型車 (${lCap}m³) のみ:`;
+    if (this.truckSmallLabel) this.truckSmallLabel.textContent = `小型車 (${sCap}m³) のみ:`;
+    if (this.truckOptLarge) this.truckOptLarge.textContent = `大型 (${lCap}m³)`;
+    if (this.truckOptSmall) this.truckOptSmall.textContent = `小型 (${sCap}m³)`;
+  }
+
+  setImportedWallData(data) {
+    if (!data) return;
+    if (data.targetVol !== undefined && this.truckTargetVol) this.truckTargetVol.value = data.targetVol > 0 ? data.targetVol.toFixed(2) : '';
+    if (data.wallH !== undefined && this.truckWallH) this.truckWallH.value = data.wallH;
+    if (data.wallL !== undefined && this.truckWallL) this.truckWallL.value = data.wallL;
+    if (data.wallW1 !== undefined && this.truckWallW1) this.truckWallW1.value = data.wallW1;
+    if (data.wallW2 !== undefined && this.truckWallW2) this.truckWallW2.value = data.wallW2;
+
+    this.haunchParams = {
+      haunchEnabled: Boolean(data.haunchEnabled),
+      haunchHeight: Number(data.haunchHeight) || 0,
+      haunchLength: Number(data.haunchLength) || 0,
+      haunchCount: Number(data.haunchCount) || 0,
+      slabHaunchEnabled: Boolean(data.slabHaunchEnabled),
+      slabHaunchSize: Number(data.slabHaunchSize) || 0
+    };
+
+    this.calculate();
+  }
+
+  calculate() {
+    this.updateLabels();
+
+    const res = TruckCalculator.calculate({
+      largeCap: this.truckLargeCap ? this.truckLargeCap.value : 4.25,
+      smallCap: this.truckSmallCap ? this.truckSmallCap.value : 1.75,
+      targetVol: this.truckTargetVol ? this.truckTargetVol.value : 0,
+      countN: this.truckCountN ? this.truckCountN.value : 1,
+      truckType: this.truckTypeSelect ? this.truckTypeSelect.value : 'large',
+      wallH: this.truckWallH ? this.truckWallH.value : 0,
+      wallW1: this.truckWallW1 ? this.truckWallW1.value : 0,
+      wallW2: this.truckWallW2 ? this.truckWallW2.value : 0,
+      wallL: this.truckWallL ? this.truckWallL.value : 0,
+      ...this.haunchParams
+    });
+
+    const targetVolNum = parseFloat(this.truckTargetVol ? this.truckTargetVol.value : 0) || 0;
+    if (targetVolNum > 0) {
+      if (this.truckLargeOnlyRes) {
+        this.truckLargeOnlyRes.textContent = res.largeRem > 0.001
+          ? `${res.largeCount} 台 ＋ 待ち ${res.largeRem.toFixed(2)} m³`
+          : `${res.largeCount} 台 (ピッタリ)`;
+      }
+
+      if (this.truckSmallOnlyRes) {
+        this.truckSmallOnlyRes.textContent = res.smallRem > 0.001
+          ? `${res.smallCount} 台 ＋ 待ち ${res.smallRem.toFixed(2)} m³`
+          : `${res.smallCount} 台 (ピッタリ)`;
+      }
+    } else {
+      if (this.truckLargeOnlyRes) this.truckLargeOnlyRes.textContent = '0 台 (待ち 0.00 m³)';
+      if (this.truckSmallOnlyRes) this.truckSmallOnlyRes.textContent = '0 台 (待ち 0.00 m³)';
+    }
+
+    if (this.truckSupplyVolRes) {
+      this.truckSupplyVolRes.textContent = `${res.supplyVol.toFixed(2)} m³`;
+    }
+
+    const h0 = parseFloat(this.truckWallH ? this.truckWallH.value : 0) || 0;
+    if (this.truckPossibleHeightRes) {
+      if (res.possibleHeight > 0) {
+        if (res.isFull) {
+          const remText = res.remainderVol > 0 ? ` (完了・余剰 ${res.remainderVol.toFixed(2)}m³)` : ' (全高打設完了)';
+          this.truckPossibleHeightRes.textContent = `${res.possibleHeight.toFixed(2)} m${remText}`;
+        } else {
+          const h0Text = h0 > 0 ? ` (設計高さ ${h0.toFixed(2)}m のうち)` : '';
+          const haunchBadge = (this.haunchParams.haunchEnabled || this.haunchParams.slabHaunchEnabled) ? ' [ハンチ補正込]' : '';
+          this.truckPossibleHeightRes.textContent = `${res.possibleHeight.toFixed(2)} m${h0Text}${haunchBadge}`;
+        }
+      } else {
+        this.truckPossibleHeightRes.textContent = '0.00 m (条件数値を入力)';
+      }
+    }
+
+    if (typeof this.onStateChange === 'function') {
+      this.onStateChange();
+    }
+  }
+
+  clear() {
+    if (this.truckTargetVol) this.truckTargetVol.value = '';
+    if (this.truckCountN) this.truckCountN.value = '1';
+    if (this.truckWallH) this.truckWallH.value = '';
+    if (this.truckWallL) this.truckWallL.value = '';
+    if (this.truckWallW1) this.truckWallW1.value = '';
+    if (this.truckWallW2) this.truckWallW2.value = '';
+    this.haunchParams = {
+      haunchEnabled: false,
+      haunchHeight: 0,
+      haunchLength: 0,
+      haunchCount: 0,
+      slabHaunchEnabled: false,
+      slabHaunchSize: 0
+    };
+    this.calculate();
+    if (this.toast) this.toast.show('生コン車の入力値をクリアしました 🧹');
+  }
+
+  getState() {
+    return {
+      truckLargeCap: this.truckLargeCap ? this.truckLargeCap.value : 4.25,
+      truckSmallCap: this.truckSmallCap ? this.truckSmallCap.value : 1.75,
+      truckTargetVol: this.truckTargetVol ? this.truckTargetVol.value : '',
+      truckCountN: this.truckCountN ? this.truckCountN.value : '1',
+      truckTypeSelect: this.truckTypeSelect ? this.truckTypeSelect.value : 'large',
+      truckWallH: this.truckWallH ? this.truckWallH.value : '',
+      truckWallL: this.truckWallL ? this.truckWallL.value : '',
+      truckWallW1: this.truckWallW1 ? this.truckWallW1.value : '',
+      truckWallW2: this.truckWallW2 ? this.truckWallW2.value : ''
+    };
+  }
+
+  setState(state) {
+    if (!state) return;
+    if (state.truckLargeCap && this.truckLargeCap) this.truckLargeCap.value = state.truckLargeCap;
+    if (state.truckSmallCap && this.truckSmallCap) this.truckSmallCap.value = state.truckSmallCap;
+    if (state.truckTargetVol && this.truckTargetVol) this.truckTargetVol.value = state.truckTargetVol;
+    if (state.truckCountN && this.truckCountN) this.truckCountN.value = state.truckCountN;
+    if (state.truckTypeSelect && this.truckTypeSelect) this.truckTypeSelect.value = state.truckTypeSelect;
+
+    if (state.truckWallH !== undefined && this.truckWallH) this.truckWallH.value = state.truckWallH;
+    if (state.truckWallL !== undefined && this.truckWallL) this.truckWallL.value = state.truckWallL;
+    if (state.truckWallW1 !== undefined && this.truckWallW1) this.truckWallW1.value = state.truckWallW1;
+    if (state.truckWallW2 !== undefined && this.truckWallW2) this.truckWallW2.value = state.truckWallW2;
+
+    this.calculate();
+  }
+}

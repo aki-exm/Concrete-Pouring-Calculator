@@ -11,6 +11,12 @@ export class TruckCalculator {
    * @param {number} params.wallW1 - 上幅 W1 (m)
    * @param {number} params.wallW2 - 下幅 W2 (m)
    * @param {number} params.wallL - 延長 L (m)
+   * @param {boolean} params.haunchEnabled - 縦ハンチ有効フラグ
+   * @param {number} params.haunchHeight - 縦ハンチ高さ (m)
+   * @param {number} params.haunchLength - 縦ハンチ入隅長さ (m)
+   * @param {number} params.haunchCount - 縦ハンチ箇所数 (n)
+   * @param {boolean} params.slabHaunchEnabled - 底板ハンチ有効フラグ
+   * @param {number} params.slabHaunchSize - 底板ハンチサイズ (m)
    * @returns {Object}
    */
   static calculate({
@@ -22,17 +28,23 @@ export class TruckCalculator {
     wallH = 0,
     wallW1 = 0,
     wallW2 = 0,
-    wallL = 0
+    wallL = 0,
+    haunchEnabled = false,
+    haunchHeight = 0,
+    haunchLength = 0,
+    haunchCount = 0,
+    slabHaunchEnabled = false,
+    slabHaunchSize = 0
   }) {
     const lCap = Math.max(0.1, Number(largeCap) || 4.25);
     const sCap = Math.max(0.1, Number(smallCap) || 1.75);
     const tVol = Math.max(0, Number(targetVol) || 0);
 
-    // 大型車計算
+    // 大型車のみ計算
     const largeCount = Math.floor(tVol / lCap);
     const largeRem = Math.max(0, tVol - (largeCount * lCap));
 
-    // 小型車計算
+    // 小型車のみ計算
     const smallCount = Math.floor(tVol / sCap);
     const smallRem = Math.max(0, tVol - (smallCount * sCap));
 
@@ -41,13 +53,19 @@ export class TruckCalculator {
     const singleCap = truckType === 'large' ? lCap : sCap;
     const supplyVol = n * singleCap;
 
-    // 二次方程式を利用した打設可能高さ (m) 算出
+    // 二次方程式を利用した打設可能高さ (m) 算出（ハンチ体積考慮）
     const heightResult = TruckCalculator.calculatePossibleHeight({
       supplyVol,
       h0: wallH,
       w1: wallW1,
       w2: wallW2,
-      length: wallL
+      length: wallL,
+      haunchEnabled,
+      haunchHeight,
+      haunchLength,
+      haunchCount,
+      slabHaunchEnabled,
+      slabHaunchSize
     });
 
     return {
@@ -63,10 +81,21 @@ export class TruckCalculator {
   }
 
   /**
-   * 台形断面における供給コンクリート量からの打設可能高さを二次方程式で算出する
-   * V(h) = (W2 * h - (W2 - W1)/(2 * H0) * h^2) * L = supplyVol
+   * 台形断面＋ハンチ体積における供給コンクリート量からの打設可能高さを算出する
    */
-  static calculatePossibleHeight({ supplyVol = 0, h0 = 0, w1 = 0, w2 = 0, length = 0 }) {
+  static calculatePossibleHeight({
+    supplyVol = 0,
+    h0 = 0,
+    w1 = 0,
+    w2 = 0,
+    length = 0,
+    haunchEnabled = false,
+    haunchHeight = 0,
+    haunchLength = 0,
+    haunchCount = 0,
+    slabHaunchEnabled = false,
+    slabHaunchSize = 0
+  }) {
     const V = Math.max(0, Number(supplyVol) || 0);
     const H0 = Math.max(0, Number(h0) || 0);
     const W1 = Math.max(0, Number(w1) || 0);
@@ -77,39 +106,71 @@ export class TruckCalculator {
       return { height: 0, isFull: false, remainderVol: 0 };
     }
 
-    // 上幅 == 下幅（長方形断面）の場合
-    if (Math.abs(W1 - W2) < 0.00001) {
-      const h = V / (W2 * L);
-      if (h >= H0) {
-        const fullVol = W2 * H0 * L;
-        return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
+    // ハンチパラメータの取得
+    const hEnabled = Boolean(haunchEnabled);
+    const hHeight = hEnabled ? Math.max(0, Number(haunchHeight) || H0) : 0;
+    const hLen = hEnabled ? Math.max(0, Number(haunchLength) || 0) : 0;
+    const hCount = hEnabled ? Math.max(0, Number(haunchCount) || 0) : 0;
+    const vertHaunchArea = 0.5 * (hLen * hLen) * hCount; // 縦ハンチの断面積 (m²)
+
+    const shEnabled = Boolean(slabHaunchEnabled);
+    const shSize = shEnabled ? Math.max(0, Number(slabHaunchSize) || 0) : 0;
+    const slabHaunchVol = 0.5 * (shSize * shSize) * L; // 底板ハンチ全体積 (m³)
+
+    // 全高打設時の体積（本体＋全ハンチ）
+    const baseFullArea = ((W1 + W2) / 2) * H0;
+    const baseFullVol = baseFullArea * L;
+    const vertHaunchFullVol = vertHaunchArea * Math.min(H0, hHeight);
+    const totalFullVol = baseFullVol + vertHaunchFullVol + slabHaunchVol;
+
+    if (V >= totalFullVol) {
+      return { height: H0, isFull: true, remainderVol: Math.max(0, V - totalFullVol) };
+    }
+
+    // 縦ハンチによる高さ当たりの加算断面積
+    const haunchAreaPerH = (hHeight > 0 && vertHaunchArea > 0) ? vertHaunchArea : 0;
+
+    // 二次方程式の数値解法（二分探索）による高精度高さ算出
+    // h in [0, H0]
+    let low = 0;
+    let high = H0;
+    let hMid = 0;
+
+    for (let i = 0; i < 30; i++) { // 精度 10^-8m 程度
+      hMid = (low + high) / 2;
+
+      // 高さ hMid での積算体積 V(hMid)
+      // 1. 本体体積: ((W2 + (W2 + (W1 - W2) * (hMid / H0))) / 2) * hMid * L
+      const currentTopW = W2 + (W1 - W2) * (hMid / H0);
+      const currentWallArea = ((W2 + currentTopW) / 2) * hMid;
+      const currentWallVol = currentWallArea * L;
+
+      // 2. 縦ハンチ体積
+      const currentVertHaunchVol = haunchAreaPerH * Math.min(hMid, hHeight);
+
+      // 3. 底板ハンチ体積 (高さ hMid に応じた部分体積)
+      let currentSlabHaunchVol = 0;
+      if (shSize > 0) {
+        if (hMid >= shSize) {
+          currentSlabHaunchVol = slabHaunchVol;
+        } else {
+          // 高さ hMid ( < shSize ) での三角台形部体積
+          const remSize = shSize - hMid;
+          const fillArea = (shSize * shSize - remSize * remSize) / 2;
+          currentSlabHaunchVol = fillArea * L;
+        }
       }
-      return { height: h, isFull: false, remainderVol: 0 };
+
+      const currentTotalVol = currentWallVol + currentVertHaunchVol + currentSlabHaunchVol;
+
+      if (currentTotalVol < V) {
+        low = hMid;
+      } else {
+        high = hMid;
+      }
     }
 
-    // 台形断面の場合（正台形・逆台形双方に対応した二次方程式の解の公式）
-    const fullArea = ((W1 + W2) / 2) * H0;
-    const fullVol = fullArea * L;
-
-    // 供給体積が全高体積以上の場合
-    if (V >= fullVol) {
-      return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
-    }
-
-    // 判別式 D = W2^2 + (2 * (W1 - W2) * V) / (H0 * L)
-    const D = (W2 * W2) + (2 * (W1 - W2) * V) / (H0 * L);
-
-    if (D <= 0) {
-      return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
-    }
-
-    // h = (sqrt(D) - W2) * H0 / (W1 - W2)
-    let h = ((Math.sqrt(D) - W2) * H0) / (W1 - W2);
-
-    if (h >= H0) {
-      return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
-    }
-
-    return { height: Math.max(0, h), isFull: false, remainderVol: 0 };
+    return { height: Math.max(0, hMid), isFull: false, remainderVol: 0 };
   }
 }
+
