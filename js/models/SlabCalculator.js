@@ -15,11 +15,7 @@ export class SlabCalculator {
    * @param {number} params.loss - ロス率（割増 %）
    * @param {boolean} params.pumpEnabled - ポンプ打ち適用フラグ
    * @param {number} params.pumpVolume - ポンプ打ち量 (m³)
-   * @param {boolean} params.haunchEnabled - 縦ハンチ適用フラグ
-   * @param {number} params.haunchHeight - 縦ハンチ高さ (m)
-   * @param {number} params.haunchLength - 縦ハンチ入隅からの長さ (m)
-   * @param {number} params.haunchCount - 縦ハンチ箇所数 (n)
-   * @returns {Object} { volBase, volHaunch, volNet, volLoss, pumpAdd, volGross }
+   * @returns {Object} { volBase, volNet, volLoss, pumpAdd, volGross }
    */
   static calculate({
     mode = 'dim',
@@ -30,11 +26,7 @@ export class SlabCalculator {
     lossEnabled = true,
     loss = 5.0,
     pumpEnabled = false,
-    pumpVolume = 0.3,
-    haunchEnabled = false,
-    haunchHeight = 0,
-    haunchLength = 0,
-    haunchCount = 0
+    pumpVolume = 0.3
   }) {
     const t = Math.max(0, Number(thickness) || 0);
     let volBase = 0;
@@ -48,17 +40,8 @@ export class SlabCalculator {
       volBase = a * t;
     }
 
-    // 縦ハンチ体積: V = 0.5 * (入隅からの長さ)^2 * (高さ) * n箇所
-    let volHaunch = 0;
-    if (haunchEnabled) {
-      const hHeight = Math.max(0, Number(haunchHeight) || 0);
-      const hLen = Math.max(0, Number(haunchLength) || 0);
-      const hCount = Math.max(0, Number(haunchCount) || 0);
-      volHaunch = 0.5 * (hLen * hLen) * hHeight * hCount;
-    }
-
-    // 設計体積 = 本体体積 + 縦ハンチ体積
-    const volNet = volBase + volHaunch;
+    // 設計体積 = 本体体積
+    const volNet = volBase;
 
     // ロス込体積
     const lossRate = lossEnabled ? Math.max(0, Number(loss) || 0) : 0;
@@ -72,7 +55,6 @@ export class SlabCalculator {
 
     return {
       volBase,
-      volHaunch,
       volNet,
       volLoss,
       pumpAdd,

@@ -68,7 +68,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const wallHaunchN = document.getElementById('wall-haunch-n');
 
   // 表示要素
-  const wallAreaRes = document.getElementById('wall-area-res');
   const wallHaunchRow = document.getElementById('wall-haunch-row');
   const wallVolHaunchRes = document.getElementById('wall-vol-haunch-res');
   const wallVolNetRes = document.getElementById('wall-vol-net-res');
@@ -120,7 +119,6 @@ document.addEventListener('DOMContentLoaded', () => {
       haunchCount: wallHaunchN.value
     });
 
-    wallAreaRes.textContent = `${currentWallResult.area.toFixed(2)} m²`;
     wallVolNetRes.textContent = `${currentWallResult.volNet.toFixed(2)} m³`;
 
     // 縦ハンチ体積表示
@@ -207,22 +205,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const slabPumpInputs = document.getElementById('slab-pump-inputs');
   const slabPumpVal = document.getElementById('slab-pump-val');
 
-  const slabHaunchToggle = document.getElementById('slab-haunch-toggle');
-  const slabHaunchInputs = document.getElementById('slab-haunch-inputs');
-  const slabHaunchH = document.getElementById('slab-haunch-h');
-  const slabHaunchL = document.getElementById('slab-haunch-l');
-  const slabHaunchN = document.getElementById('slab-haunch-n');
-
   // 表示要素
-  const slabHaunchRow = document.getElementById('slab-haunch-row');
-  const slabVolHaunchRes = document.getElementById('slab-vol-haunch-res');
   const slabVolNetRes = document.getElementById('slab-vol-net-res');
   const slabPumpRow = document.getElementById('slab-pump-row');
   const slabPumpAddRes = document.getElementById('slab-pump-add-res');
   const slabGrossLabel = document.getElementById('slab-gross-label');
   const slabVolGrossRes = document.getElementById('slab-vol-gross-res');
 
-  let currentSlabResult = { volBase: 0, volHaunch: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
+  let currentSlabResult = { volBase: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
 
   // モーダル開閉
   function openSlabModal() { slabSettingsModal.classList.remove('hidden'); }
@@ -242,10 +232,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   slabPumpToggle.addEventListener('change', () => {
     slabPumpInputs.classList.toggle('hidden', !slabPumpToggle.checked);
-    calculateSlab();
-  });
-  slabHaunchToggle.addEventListener('change', () => {
-    slabHaunchInputs.classList.toggle('hidden', !slabHaunchToggle.checked);
     calculateSlab();
   });
 
@@ -279,22 +265,10 @@ document.addEventListener('DOMContentLoaded', () => {
       lossEnabled: slabLossToggle.checked,
       loss: slabLossVal.value,
       pumpEnabled: slabPumpToggle.checked,
-      pumpVolume: slabPumpVal.value,
-      haunchEnabled: slabHaunchToggle.checked,
-      haunchHeight: slabHaunchH.value,
-      haunchLength: slabHaunchL.value,
-      haunchCount: slabHaunchN.value
+      pumpVolume: slabPumpVal.value
     });
 
     slabVolNetRes.textContent = `${currentSlabResult.volNet.toFixed(2)} m³`;
-
-    // 縦ハンチ体積表示
-    if (slabHaunchToggle.checked && currentSlabResult.volHaunch > 0) {
-      slabHaunchRow.classList.remove('hidden');
-      slabVolHaunchRes.textContent = `+${currentSlabResult.volHaunch.toFixed(2)} m³`;
-    } else {
-      slabHaunchRow.classList.add('hidden');
-    }
 
     // ポンプ打ち加算表示
     if (slabPumpToggle.checked && currentSlabResult.pumpAdd > 0) {
@@ -315,7 +289,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   [
     slabW, slabL, slabT, slabArea, slabT2,
-    slabLossVal, slabPumpVal, slabHaunchH, slabHaunchL, slabHaunchN
+    slabLossVal, slabPumpVal
   ].forEach(input => {
     input.addEventListener('input', calculateSlab);
   });
@@ -822,6 +796,71 @@ document.addEventListener('DOMContentLoaded', () => {
   const truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
   const truckPossibleHeightRes = document.getElementById('truck-possible-height-res');
 
+  // 生コン車動的ラベル更新
+  const truckLargeLabel = document.getElementById('truck-large-label');
+  const truckSmallLabel = document.getElementById('truck-small-label');
+  const truckOptLarge = document.getElementById('truck-opt-large');
+  const truckOptSmall = document.getElementById('truck-opt-small');
+
+  function updateTruckLabels() {
+    const lCap = parseFloat(truckLargeCap.value) || 4.25;
+    const sCap = parseFloat(truckSmallCap.value) || 1.75;
+    if (truckLargeLabel) truckLargeLabel.textContent = `大型車 (${lCap}m³) のみ:`;
+    if (truckSmallLabel) truckSmallLabel.textContent = `小型車 (${sCap}m³) のみ:`;
+    if (truckOptLarge) truckOptLarge.textContent = `大型 (${lCap}m³)`;
+    if (truckOptSmall) truckOptSmall.textContent = `小型 (${sCap}m³)`;
+  }
+
+  // 生コン車 設定モーダル制御
+  const truckSettingsBtn = document.getElementById('truck-settings-btn');
+  const truckSettingsModal = document.getElementById('truck-settings-modal');
+  const truckModalCloseBtn = document.getElementById('truck-modal-close-btn');
+  const truckModalSaveBtn = document.getElementById('truck-modal-save-btn');
+  const modalTruckLargeCap = document.getElementById('modal-truck-large-cap');
+  const modalTruckSmallCap = document.getElementById('modal-truck-small-cap');
+
+  if (truckSettingsBtn && truckSettingsModal) {
+    truckSettingsBtn.addEventListener('click', () => {
+      if (modalTruckLargeCap) modalTruckLargeCap.value = truckLargeCap.value;
+      if (modalTruckSmallCap) modalTruckSmallCap.value = truckSmallCap.value;
+      truckSettingsModal.classList.remove('hidden');
+    });
+
+    if (truckModalCloseBtn) {
+      truckModalCloseBtn.addEventListener('click', () => {
+        truckSettingsModal.classList.add('hidden');
+      });
+    }
+
+    truckSettingsModal.addEventListener('click', (e) => {
+      if (e.target === truckSettingsModal) truckSettingsModal.classList.add('hidden');
+    });
+
+    if (truckModalSaveBtn) {
+      truckModalSaveBtn.addEventListener('click', () => {
+        if (modalTruckLargeCap) truckLargeCap.value = modalTruckLargeCap.value;
+        if (modalTruckSmallCap) truckSmallCap.value = modalTruckSmallCap.value;
+        truckSettingsModal.classList.add('hidden');
+        updateTruckLabels();
+        calculateTruck();
+        toast.show('生コン車の車両容量設定を更新しました 🚚');
+      });
+    }
+
+    // プリセットボタン処理
+    document.querySelectorAll('.truck-preset-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const target = e.currentTarget.dataset.target;
+        const val = e.currentTarget.dataset.val;
+        if (target === 'large' && modalTruckLargeCap) {
+          modalTruckLargeCap.value = val;
+        } else if (target === 'small' && modalTruckSmallCap) {
+          modalTruckSmallCap.value = val;
+        }
+      });
+    });
+  }
+
   // 竪壁タブからの条件一括取得
   if (truckImportWallBtn) {
     truckImportWallBtn.addEventListener('click', () => {
@@ -835,6 +874,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function calculateTruck() {
+    updateTruckLabels();
+
     const res = TruckCalculator.calculate({
       largeCap: truckLargeCap.value,
       smallCap: truckSmallCap.value,
@@ -890,6 +931,55 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // 生コン車タブのクリア処理
+  const truckClearBtn = document.getElementById('truck-clear-btn');
+  if (truckClearBtn) {
+    truckClearBtn.addEventListener('click', () => {
+      truckTargetVol.value = '';
+      truckCountN.value = '1';
+      if (truckWallH) truckWallH.value = '';
+      if (truckWallL) truckWallL.value = '';
+      if (truckWallW1) truckWallW1.value = '';
+      if (truckWallW2) truckWallW2.value = '';
+      calculateTruck();
+      toast.show('生コン車の入力値をクリアしました 🧹');
+    });
+  }
+
+  // アプリ全体の全入力リセット処理
+  const appResetAllBtn = document.getElementById('app-reset-all-btn');
+  if (appResetAllBtn) {
+    appResetAllBtn.addEventListener('click', () => {
+      if (confirm('すべての入力数値データを初期化しますか？')) {
+        // 竪壁
+        wallH.value = '';
+        wallL.value = '';
+        wallW1.value = '';
+        wallW2.value = '';
+        calculateWall();
+
+        // 底板
+        slabW.value = '';
+        slabL.value = '';
+        slabT.value = '';
+        slabArea.value = '';
+        slabT2.value = '';
+        calculateSlab();
+
+        // 生コン車
+        truckTargetVol.value = '';
+        truckCountN.value = '1';
+        if (truckWallH) truckWallH.value = '';
+        if (truckWallL) truckWallL.value = '';
+        if (truckWallW1) truckWallW1.value = '';
+        if (truckWallW2) truckWallW2.value = '';
+        calculateTruck();
+
+        toast.show('すべての入力データを初期化しました 🔄');
+      }
+    });
+  }
+
   // ==========================================
   // 7. LocalStorage 自動保存＆復元
   // ==========================================
@@ -918,10 +1008,6 @@ document.addEventListener('DOMContentLoaded', () => {
       slabLossVal: slabLossVal.value,
       slabPumpEnabled: slabPumpToggle.checked,
       slabPumpVal: slabPumpVal.value,
-      slabHaunchEnabled: slabHaunchToggle.checked,
-      slabHaunchH: slabHaunchH.value,
-      slabHaunchL: slabHaunchL.value,
-      slabHaunchN: slabHaunchN.value,
 
       truckLargeCap: truckLargeCap.value,
       truckSmallCap: truckSmallCap.value,
@@ -982,14 +1068,6 @@ document.addEventListener('DOMContentLoaded', () => {
       slabPumpInputs.classList.toggle('hidden', !slabPumpToggle.checked);
     }
     if (state.slabPumpVal !== undefined) slabPumpVal.value = state.slabPumpVal;
-
-    if (state.slabHaunchEnabled !== undefined) {
-      slabHaunchToggle.checked = Boolean(state.slabHaunchEnabled);
-      slabHaunchInputs.classList.toggle('hidden', !slabHaunchToggle.checked);
-    }
-    if (state.slabHaunchH !== undefined) slabHaunchH.value = state.slabHaunchH;
-    if (state.slabHaunchL !== undefined) slabHaunchL.value = state.slabHaunchL;
-    if (state.slabHaunchN !== undefined) slabHaunchN.value = state.slabHaunchN;
 
     if (state.truckLargeCap) truckLargeCap.value = state.truckLargeCap;
     if (state.truckSmallCap) truckSmallCap.value = state.truckSmallCap;

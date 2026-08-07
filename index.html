@@ -23,7 +23,10 @@
         </svg>
         <h1>打設量計算支援</h1>
       </div>
-      <div class="header-badge">PWA対応</div>
+      <div class="header-right-actions">
+        <button class="btn btn-xs btn-outline header-reset-btn" id="app-reset-all-btn" title="すべての入力数値を初期化">🔄 全リセット</button>
+        <div class="header-badge">PWA対応</div>
+      </div>
     </header>
 
     <!-- タブナビゲーション (5タブ) -->
@@ -57,7 +60,7 @@
       <section id="tab-wall" class="tab-content active">
         <div class="card">
           <div class="card-header-with-action">
-            <h2 class="card-title">竪壁（台形断面）の体積計算</h2>
+            <h2 class="card-title">竪壁の体積計算</h2>
             <button class="btn btn-sm btn-secondary" id="wall-settings-btn">⚙️ 設定</button>
           </div>
           
@@ -81,10 +84,6 @@
           </div>
 
           <div class="result-box">
-            <div class="result-row">
-              <span class="result-label">断面面積:</span>
-              <span class="result-value" id="wall-area-res">0.00 m²</span>
-            </div>
             <div class="result-row hidden" id="wall-haunch-row">
               <span class="result-label">縦ハンチ体積:</span>
               <span class="result-value" id="wall-vol-haunch-res">0.00 m³</span>
@@ -156,10 +155,6 @@
 
           <!-- 計算結果カード -->
           <div class="result-box">
-            <div class="result-row hidden" id="slab-haunch-row">
-              <span class="result-label">縦ハンチ体積:</span>
-              <span class="result-value" id="slab-vol-haunch-res">0.00 m³</span>
-            </div>
             <div class="result-row">
               <span class="result-label">設計体積:</span>
               <span class="result-value" id="slab-vol-net-res">0.00 m³</span>
@@ -340,17 +335,20 @@
       <!-- タブ5: 生コン車計算 -->
       <section id="tab-truck" class="tab-content">
         <div class="card">
-          <h2 class="card-title">生コン車 シミュレーション</h2>
+          <div class="card-header-with-action">
+            <h2 class="card-title">生コン車 シミュレーション</h2>
+            <button class="btn btn-sm btn-secondary" id="truck-settings-btn">⚙️ 設定</button>
+          </div>
 
           <div class="section-subtitle">車両仕様設定</div>
           <div class="input-grid">
             <div class="input-group">
               <label for="truck-large-cap">大型車容量 (m³)</label>
-              <input type="number" id="truck-large-cap" step="0.1" value="4.25" inputmode="decimal">
+              <input type="number" id="truck-large-cap" step="0.05" value="4.25" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="truck-small-cap">小型車容量 (m³)</label>
-              <input type="number" id="truck-small-cap" step="0.1" value="1.75" inputmode="decimal">
+              <input type="number" id="truck-small-cap" step="0.05" value="1.75" inputmode="decimal">
             </div>
           </div>
 
@@ -366,11 +364,11 @@
 
           <div class="result-box">
             <div class="result-row highlight">
-              <span class="result-label">大型車 (4.25m³) のみ:</span>
+              <span class="result-label" id="truck-large-label">大型車 (4.25m³) のみ:</span>
               <span class="result-value" id="truck-large-only-res">0 台 (待ち 0.00 m³)</span>
             </div>
             <div class="result-row highlight">
-              <span class="result-label">小型車 (1.75m³) のみ:</span>
+              <span class="result-label" id="truck-small-label">小型車 (1.75m³) のみ:</span>
               <span class="result-value" id="truck-small-only-res">0 台 (待ち 0.00 m³)</span>
             </div>
           </div>
@@ -390,8 +388,8 @@
             <div class="input-group">
               <label for="truck-type-select">車両タイプ</label>
               <select id="truck-type-select" class="select-input">
-                <option value="large">大型 (4.25m³)</option>
-                <option value="small">小型 (1.75m³)</option>
+                <option value="large" id="truck-opt-large">大型 (4.25m³)</option>
+                <option value="small" id="truck-opt-small">小型 (1.75m³)</option>
               </select>
             </div>
             <div class="input-group">
@@ -421,6 +419,10 @@
               <span class="result-label">打設可能高さ:</span>
               <span class="result-value" id="truck-possible-height-res">0.00 m</span>
             </div>
+          </div>
+
+          <div class="card-actions">
+            <button class="btn btn-secondary" id="truck-clear-btn">クリア</button>
           </div>
         </div>
       </section>
@@ -543,33 +545,6 @@
               </div>
             </div>
           </div>
-
-          <!-- 縦ハンチ -->
-          <div class="setting-section">
-            <div class="setting-row">
-              <span class="setting-label">縦ハンチ</span>
-              <label class="toggle-switch">
-                <input type="checkbox" id="slab-haunch-toggle">
-                <span class="toggle-slider"></span>
-              </label>
-            </div>
-            <div class="setting-inputs hidden" id="slab-haunch-inputs">
-              <div class="input-grid">
-                <div class="input-group">
-                  <label for="slab-haunch-h">高さ (m)</label>
-                  <input type="number" id="slab-haunch-h" step="0.1" placeholder="例: 1.50" inputmode="decimal">
-                </div>
-                <div class="input-group">
-                  <label for="slab-haunch-l">入隅からの長さ (m)</label>
-                  <input type="number" id="slab-haunch-l" step="0.1" placeholder="例: 0.30" inputmode="decimal">
-                </div>
-                <div class="input-group full-width">
-                  <label for="slab-haunch-n">(n) 箇所</label>
-                  <input type="number" id="slab-haunch-n" step="1" min="1" value="1" inputmode="numeric">
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
         <div class="modal-footer">
           <button class="btn btn-primary full-width" id="slab-modal-save-btn">設定を反映する</button>
@@ -577,9 +552,53 @@
       </div>
     </div>
 
+    <!-- 生コン車 設定モーダル -->
+    <div id="truck-settings-modal" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3 class="modal-title">⚙️ 生コン車 車両仕様設定</h3>
+          <button class="modal-close-btn" id="truck-modal-close-btn">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-section">
+            <span class="setting-label">大型車 容量設定</span>
+            <div class="setting-inputs">
+              <div class="input-group full-width">
+                <label for="modal-truck-large-cap">大型車容量 (m³)</label>
+                <input type="number" id="modal-truck-large-cap" step="0.05" value="4.25" inputmode="decimal">
+              </div>
+              <div class="preset-buttons margin-top-xs">
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.25">大型 4.25 m³</button>
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.50">大型 4.50 m³</button>
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="5.00">大型 5.00 m³</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-section">
+            <span class="setting-label">小型車 容量設定</span>
+            <div class="setting-inputs">
+              <div class="input-group full-width">
+                <label for="modal-truck-small-cap">小型車容量 (m³)</label>
+                <input type="number" id="modal-truck-small-cap" step="0.05" value="1.75" inputmode="decimal">
+              </div>
+              <div class="preset-buttons margin-top-xs">
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="1.75">小型 1.75 m³</button>
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="2.00">小型 2.00 m³</button>
+                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="3.00">中型 3.00 m³</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-primary full-width" id="truck-modal-save-btn">設定を反映する</button>
+        </div>
+      </div>
+    </div>
+
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.3.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.5.0</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>

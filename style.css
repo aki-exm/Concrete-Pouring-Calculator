@@ -100,6 +100,24 @@ body {
   color: var(--text-primary);
 }
 
+.header-right-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-reset-btn {
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  transition: all 0.2s ease;
+}
+
+.header-reset-btn:active {
+  background: rgba(239, 68, 68, 0.2);
+}
+
 .header-badge {
   font-size: 0.7rem;
   font-weight: 600;
@@ -369,6 +387,18 @@ body {
 .btn-sm {
   padding: 8px 12px;
   font-size: 0.8rem;
+}
+
+.btn-xs {
+  padding: 4px 8px;
+  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+}
+
+.preset-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .btn-icon-sm {
