@@ -88,6 +88,10 @@
               <span class="result-label">縦ハンチ体積:</span>
               <span class="result-value" id="wall-vol-haunch-res">0.00 m³</span>
             </div>
+            <div class="result-row hidden" id="wall-slab-haunch-row">
+              <span class="result-label">底板ハンチ体積:</span>
+              <span class="result-value" id="wall-vol-slab-haunch-res">0.00 m³</span>
+            </div>
             <div class="result-row">
               <span class="result-label">設計体積:</span>
               <span class="result-value" id="wall-vol-net-res">0.00 m³</span>
@@ -474,7 +478,7 @@
           <!-- 縦ハンチ -->
           <div class="setting-section">
             <div class="setting-row">
-              <span class="setting-label">縦ハンチ</span>
+              <span class="setting-label">縦ハンチ（角部柱状）</span>
               <label class="toggle-switch">
                 <input type="checkbox" id="wall-haunch-toggle">
                 <span class="toggle-slider"></span>
@@ -494,6 +498,23 @@
                   <label for="wall-haunch-n">(n) 箇所</label>
                   <input type="number" id="wall-haunch-n" step="1" min="1" value="1" inputmode="numeric">
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底板ハンチ（接合部横ハンチ） -->
+          <div class="setting-section">
+            <div class="setting-row">
+              <span class="setting-label">底板ハンチ（接合部斜め）</span>
+              <label class="toggle-switch">
+                <input type="checkbox" id="wall-slab-haunch-toggle">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+            <div class="setting-inputs hidden" id="wall-slab-haunch-inputs">
+              <div class="input-group full-width">
+                <label for="wall-slab-haunch-size">ハンチサイズ (m) <span class="input-sublabel">(幅・高さ共通 / 延長L自動)</span></label>
+                <input type="number" id="wall-slab-haunch-size" step="0.05" placeholder="例: 0.15" inputmode="decimal">
               </div>
             </div>
           </div>
@@ -598,7 +619,7 @@
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.5.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v4.7.0</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>

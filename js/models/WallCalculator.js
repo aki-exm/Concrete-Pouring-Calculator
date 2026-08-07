@@ -18,7 +18,9 @@ export class WallCalculator {
    * @param {number} params.haunchHeight - 縦ハンチ高さ (m)
    * @param {number} params.haunchLength - 縦ハンチ入隅からの長さ (m)
    * @param {number} params.haunchCount - 縦ハンチ箇所数 (n)
-   * @returns {Object} { area, volHaunch, volNet, volLoss, pumpAdd, volGross }
+   * @param {boolean} params.slabHaunchEnabled - 底板ハンチ（接合部斜めハンチ）適用フラグ
+   * @param {number} params.slabHaunchSize - 底板ハンチサイズ (m, 幅＝高さ同一)
+   * @returns {Object} { area, volBase, volVertHaunch, volSlabHaunch, volHaunch, volNet, volLoss, pumpAdd, volGross }
    */
   static calculate({
     height = 0,
@@ -32,7 +34,11 @@ export class WallCalculator {
     haunchEnabled = false,
     haunchHeight = 0,
     haunchLength = 0,
-    haunchCount = 0
+    haunchCount = 0,
+    slabHaunchEnabled = false,
+    slabHaunchSize = 0,
+    slabHaunchHeight = 0,
+    slabHaunchWidth = 0
   }) {
     const h = Math.max(0, Number(height) || 0);
     const l = Math.max(0, Number(length) || 0);
@@ -43,16 +49,27 @@ export class WallCalculator {
     const area = ((topW + botW) / 2) * h;
     const volBase = area * l;
 
-    // 縦ハンチ体積: V = 0.5 * (入隅からの長さ)^2 * (高さ) * n箇所
-    let volHaunch = 0;
+    // 1. 縦ハンチ体積（角部柱状）: V = 0.5 * (入隅からの長さ)^2 * (高さ) * n箇所
+    let volVertHaunch = 0;
     if (haunchEnabled) {
       const hHeight = Math.max(0, Number(haunchHeight) || 0);
       const hLen = Math.max(0, Number(haunchLength) || 0);
       const hCount = Math.max(0, Number(haunchCount) || 0);
-      volHaunch = 0.5 * (hLen * hLen) * hHeight * hCount;
+      volVertHaunch = 0.5 * (hLen * hLen) * hHeight * hCount;
     }
 
-    // 設計体積 = 本体体積 + 縦ハンチ体積
+    // 2. 底板ハンチ（接合部斜めハンチ）体積: 幅・高さ同一、延長は竪壁延長L、1箇所固定
+    // V = 0.5 * (ハンチサイズ)^2 * (延長 L)
+    let volSlabHaunch = 0;
+    if (slabHaunchEnabled) {
+      const shSize = Math.max(0, Number(slabHaunchSize || slabHaunchHeight || slabHaunchWidth) || 0);
+      volSlabHaunch = 0.5 * (shSize * shSize) * l;
+    }
+
+    // 全ハンチ体積合計
+    const volHaunch = volVertHaunch + volSlabHaunch;
+
+    // 設計体積 = 本体体積 + ハンチ合計体積
     const volNet = volBase + volHaunch;
 
     // ロス込体積
@@ -68,6 +85,8 @@ export class WallCalculator {
     return {
       area,
       volBase,
+      volVertHaunch,
+      volSlabHaunch,
       volHaunch,
       volNet,
       volLoss,
@@ -76,3 +95,4 @@ export class WallCalculator {
     };
   }
 }
+

@@ -67,16 +67,22 @@ document.addEventListener('DOMContentLoaded', () => {
   const wallHaunchL = document.getElementById('wall-haunch-l');
   const wallHaunchN = document.getElementById('wall-haunch-n');
 
+  const wallSlabHaunchToggle = document.getElementById('wall-slab-haunch-toggle');
+  const wallSlabHaunchInputs = document.getElementById('wall-slab-haunch-inputs');
+  const wallSlabHaunchSize = document.getElementById('wall-slab-haunch-size');
+
   // 表示要素
   const wallHaunchRow = document.getElementById('wall-haunch-row');
   const wallVolHaunchRes = document.getElementById('wall-vol-haunch-res');
+  const wallSlabHaunchRow = document.getElementById('wall-slab-haunch-row');
+  const wallVolSlabHaunchRes = document.getElementById('wall-vol-slab-haunch-res');
   const wallVolNetRes = document.getElementById('wall-vol-net-res');
   const wallPumpRow = document.getElementById('wall-pump-row');
   const wallPumpAddRes = document.getElementById('wall-pump-add-res');
   const wallGrossLabel = document.getElementById('wall-gross-label');
   const wallVolGrossRes = document.getElementById('wall-vol-gross-res');
 
-  let currentWallResult = { area: 0, volBase: 0, volHaunch: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
+  let currentWallResult = { area: 0, volBase: 0, volVertHaunch: 0, volSlabHaunch: 0, volHaunch: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
 
   // モーダル開閉
   function openWallModal() { wallSettingsModal.classList.remove('hidden'); }
@@ -102,6 +108,12 @@ document.addEventListener('DOMContentLoaded', () => {
     wallHaunchInputs.classList.toggle('hidden', !wallHaunchToggle.checked);
     calculateWall();
   });
+  if (wallSlabHaunchToggle) {
+    wallSlabHaunchToggle.addEventListener('change', () => {
+      wallSlabHaunchInputs.classList.toggle('hidden', !wallSlabHaunchToggle.checked);
+      calculateWall();
+    });
+  }
 
   function calculateWall() {
     currentWallResult = WallCalculator.calculate({
@@ -116,17 +128,27 @@ document.addEventListener('DOMContentLoaded', () => {
       haunchEnabled: wallHaunchToggle.checked,
       haunchHeight: wallHaunchH.value,
       haunchLength: wallHaunchL.value,
-      haunchCount: wallHaunchN.value
+      haunchCount: wallHaunchN.value,
+      slabHaunchEnabled: wallSlabHaunchToggle ? wallSlabHaunchToggle.checked : false,
+      slabHaunchSize: wallSlabHaunchSize ? wallSlabHaunchSize.value : 0
     });
 
     wallVolNetRes.textContent = `${currentWallResult.volNet.toFixed(2)} m³`;
 
     // 縦ハンチ体積表示
-    if (wallHaunchToggle.checked && currentWallResult.volHaunch > 0) {
-      wallHaunchRow.classList.remove('hidden');
-      wallVolHaunchRes.textContent = `+${currentWallResult.volHaunch.toFixed(2)} m³`;
+    if (wallHaunchToggle.checked && currentWallResult.volVertHaunch > 0) {
+      if (wallHaunchRow) wallHaunchRow.classList.remove('hidden');
+      if (wallVolHaunchRes) wallVolHaunchRes.textContent = `+${currentWallResult.volVertHaunch.toFixed(2)} m³`;
     } else {
-      wallHaunchRow.classList.add('hidden');
+      if (wallHaunchRow) wallHaunchRow.classList.add('hidden');
+    }
+
+    // 底板ハンチ（横ハンチ）体積表示
+    if (wallSlabHaunchToggle && wallSlabHaunchToggle.checked && currentWallResult.volSlabHaunch > 0) {
+      if (wallSlabHaunchRow) wallSlabHaunchRow.classList.remove('hidden');
+      if (wallVolSlabHaunchRes) wallVolSlabHaunchRes.textContent = `+${currentWallResult.volSlabHaunch.toFixed(2)} m³`;
+    } else {
+      if (wallSlabHaunchRow) wallSlabHaunchRow.classList.add('hidden');
     }
 
     // ポンプ打ち加算表示
@@ -148,9 +170,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   [
     wallH, wallL, wallW1, wallW2,
-    wallLossVal, wallPumpVal, wallHaunchH, wallHaunchL, wallHaunchN
+    wallLossVal, wallPumpVal, wallHaunchH, wallHaunchL, wallHaunchN,
+    wallSlabHaunchSize
   ].forEach(input => {
-    input.addEventListener('input', calculateWall);
+    if (input) input.addEventListener('input', calculateWall);
   });
 
   document.getElementById('wall-clear-btn').addEventListener('click', () => {
@@ -997,6 +1020,8 @@ document.addEventListener('DOMContentLoaded', () => {
       wallHaunchH: wallHaunchH.value,
       wallHaunchL: wallHaunchL.value,
       wallHaunchN: wallHaunchN.value,
+      wallSlabHaunchEnabled: wallSlabHaunchToggle ? wallSlabHaunchToggle.checked : false,
+      wallSlabHaunchSize: wallSlabHaunchSize ? wallSlabHaunchSize.value : '',
 
       slabMode: slabMode,
       slabW: slabW.value,
@@ -1049,6 +1074,16 @@ document.addEventListener('DOMContentLoaded', () => {
     if (state.wallHaunchH !== undefined) wallHaunchH.value = state.wallHaunchH;
     if (state.wallHaunchL !== undefined) wallHaunchL.value = state.wallHaunchL;
     if (state.wallHaunchN !== undefined) wallHaunchN.value = state.wallHaunchN;
+
+    if (state.wallSlabHaunchEnabled !== undefined && wallSlabHaunchToggle) {
+      wallSlabHaunchToggle.checked = Boolean(state.wallSlabHaunchEnabled);
+      if (wallSlabHaunchInputs) wallSlabHaunchInputs.classList.toggle('hidden', !wallSlabHaunchToggle.checked);
+    }
+    if (state.wallSlabHaunchSize !== undefined && wallSlabHaunchSize) {
+      wallSlabHaunchSize.value = state.wallSlabHaunchSize;
+    } else if (state.wallSlabHaunchH !== undefined && wallSlabHaunchSize) {
+      wallSlabHaunchSize.value = state.wallSlabHaunchH;
+    }
 
     if (state.slabMode) setSlabMode(state.slabMode);
     if (state.slabW !== undefined) slabW.value = state.slabW;
