@@ -87,23 +87,26 @@ export class TruckCalculator {
       return { height: h, isFull: false, remainderVol: 0 };
     }
 
-    // 台形断面の場合（二次方程式の解の公式）
-    const term = (2 * (W2 - W1) * V) / (H0 * L);
-    const D = (W2 * W2) - term;
+    // 台形断面の場合（正台形・逆台形双方に対応した二次方程式の解の公式）
+    const fullArea = ((W1 + W2) / 2) * H0;
+    const fullVol = fullArea * L;
 
-    if (D <= 0) {
-      const fullArea = ((W1 + W2) / 2) * H0;
-      const fullVol = fullArea * L;
+    // 供給体積が全高体積以上の場合
+    if (V >= fullVol) {
       return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
     }
 
-    const numerator = W2 - Math.sqrt(D);
-    const denominator = (W2 - W1) / H0;
-    let h = numerator / denominator;
+    // 判別式 D = W2^2 + (2 * (W1 - W2) * V) / (H0 * L)
+    const D = (W2 * W2) + (2 * (W1 - W2) * V) / (H0 * L);
+
+    if (D <= 0) {
+      return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
+    }
+
+    // h = (sqrt(D) - W2) * H0 / (W1 - W2)
+    let h = ((Math.sqrt(D) - W2) * H0) / (W1 - W2);
 
     if (h >= H0) {
-      const fullArea = ((W1 + W2) / 2) * H0;
-      const fullVol = fullArea * L;
       return { height: H0, isFull: true, remainderVol: Math.max(0, V - fullVol) };
     }
 

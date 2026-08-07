@@ -565,7 +565,12 @@ document.addEventListener('DOMContentLoaded', () => {
       if (selectedPointIndices.length >= 3) {
         polygonPoints = selectedPointIndices.map(idx => csvPoints[idx]);
         currentCalculatedValue = CoordinateParser.calculatePolygonArea(polygonPoints);
-        csvCalcResultVal.textContent = `${currentCalculatedValue.toFixed(3)} m²`;
+        const isIntersecting = CoordinateParser.hasSelfIntersection(polygonPoints);
+        if (isIntersecting) {
+          csvCalcResultVal.textContent = `⚠️ 境界線交差: ${currentCalculatedValue.toFixed(3)} m² (要点順確認)`;
+        } else {
+          csvCalcResultVal.textContent = `${currentCalculatedValue.toFixed(3)} m²`;
+        }
       } else {
         csvCalcResultVal.textContent = '0.000 m² (3点以上選択)';
       }
@@ -952,11 +957,61 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // アプリ全体の全入力リセット処理
+  // アプリ全体の全入力リセット処理 (Undo対応)
+  let lastAppStateBackup = null;
+
+  function getCurrentAppStateObj() {
+    return {
+      wallH: wallH.value,
+      wallL: wallL.value,
+      wallW1: wallW1.value,
+      wallW2: wallW2.value,
+      slabW: slabW.value,
+      slabL: slabL.value,
+      slabT: slabT.value,
+      slabArea: slabArea.value,
+      slabT2: slabT2.value,
+      truckTargetVol: truckTargetVol.value,
+      truckCountN: truckCountN.value,
+      truckWallH: truckWallH ? truckWallH.value : '',
+      truckWallL: truckWallL ? truckWallL.value : '',
+      truckWallW1: truckWallW1 ? truckWallW1.value : '',
+      truckWallW2: truckWallW2 ? truckWallW2.value : ''
+    };
+  }
+
+  function restoreAppStateFromObj(stateObj) {
+    if (!stateObj) return;
+    if (stateObj.wallH !== undefined) wallH.value = stateObj.wallH;
+    if (stateObj.wallL !== undefined) wallL.value = stateObj.wallL;
+    if (stateObj.wallW1 !== undefined) wallW1.value = stateObj.wallW1;
+    if (stateObj.wallW2 !== undefined) wallW2.value = stateObj.wallW2;
+
+    if (stateObj.slabW !== undefined) slabW.value = stateObj.slabW;
+    if (stateObj.slabL !== undefined) slabL.value = stateObj.slabL;
+    if (stateObj.slabT !== undefined) slabT.value = stateObj.slabT;
+    if (stateObj.slabArea !== undefined) slabArea.value = stateObj.slabArea;
+    if (stateObj.slabT2 !== undefined) slabT2.value = stateObj.slabT2;
+
+    if (stateObj.truckTargetVol !== undefined) truckTargetVol.value = stateObj.truckTargetVol;
+    if (stateObj.truckCountN !== undefined) truckCountN.value = stateObj.truckCountN;
+    if (stateObj.truckWallH !== undefined && truckWallH) truckWallH.value = stateObj.truckWallH;
+    if (stateObj.truckWallL !== undefined && truckWallL) truckWallL.value = stateObj.truckWallL;
+    if (stateObj.truckWallW1 !== undefined && truckWallW1) truckWallW1.value = stateObj.truckWallW1;
+    if (stateObj.truckWallW2 !== undefined && truckWallW2) truckWallW2.value = stateObj.truckWallW2;
+
+    calculateWall();
+    calculateSlab();
+    calculateTruck();
+  }
+
   const appResetAllBtn = document.getElementById('app-reset-all-btn');
   if (appResetAllBtn) {
     appResetAllBtn.addEventListener('click', () => {
       if (confirm('すべての入力数値データを初期化しますか？')) {
+        // リセット前に現在の状態を退避
+        lastAppStateBackup = getCurrentAppStateObj();
+
         // 竪壁
         wallH.value = '';
         wallL.value = '';
@@ -981,7 +1036,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (truckWallW2) truckWallW2.value = '';
         calculateTruck();
 
-        toast.show('すべての入力データを初期化しました 🔄');
+        toast.showWithAction('入力データを初期化しました 🔄', '↩️ 元に戻す', () => {
+          restoreAppStateFromObj(lastAppStateBackup);
+          toast.show('初期化前の状態に復元しました ↩️');
+        }, 7000);
       }
     });
   }

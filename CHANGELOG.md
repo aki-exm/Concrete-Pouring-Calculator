@@ -1,5 +1,21 @@
 # 変更履歴 (CHANGELOG)
 
+## [v4.9.0] - 2026-08-07
+
+### 修正・安全性強化 (Fixed & Security)
+- **凹多角形（L字や複雑な土地形状）での面積計算バグ＆線分交差判定の追加**:
+  - `CoordinateParser` に多角形辺同士の自己交差判定 (`hasSelfIntersection`, `isSegmentIntersect`) を追加
+  - 重心偏角ソート (`sortIndicesClockwise`) で交差が発生する凹多角形において、元の選択順で交差が起きない場合に手動選択順を自動優先する安全ロジックを実装
+  - 面積計算時に線分が交差している場合、UI上に「⚠️ 境界線交差: X.XXX m² (要点順確認)」の警告ラベルを表示
+- **逆台形構造物（上幅 ＞ 下幅）における打設可能高さ逆算公式の修正**:
+  - `TruckCalculator.calculatePossibleHeight` の二次方程式解の公式を、正台形・逆台形双方で符号矛盾を起こさない統一式へ改修
+- **全入力リセット時の元に戻す（Undo）機能の実装**:
+  - `main.js` の「全リセット」実行時に直前の状態を退避し、トースト通知から1タップで即座に復元できる `showWithAction` (Undo) 機能を構築
+- **引用符（`"`）囲みを含む複雑な座標CSVパース処理の向上**:
+  - `CoordinateParser.splitCsvLine` を新設し、ダブルクォーテーションで囲まれた点名や各種区切り文字に対応
+- **擁壁データベースにおける一意なUUID/ID付与**:
+  - `RetainingWallDb.generateUniqueId` を追加し、`Date.now()` によるID重複衝突リスクを排除
+
 ## [v4.8.0] - 2026-08-07
 
 ### 変更・機能拡張 (Changed & Enhanced)

@@ -51,12 +51,24 @@ export class RetainingWallDb {
   }
 
   /**
+   * 一意なIDを生成する
+   * @returns {string|number}
+   */
+  static generateUniqueId() {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
+      return crypto.randomUUID();
+    }
+    return `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+
+  /**
    * ID指定でデータ取得
-   * @param {number} id
+   * @param {number|string} id
    * @returns {Object|null}
    */
   getById(id) {
-    return this.items.find(item => item.id === Number(id)) || null;
+    if (id === null || id === undefined) return null;
+    return this.items.find(item => String(item.id) === String(id)) || null;
   }
 
   /**
@@ -65,7 +77,7 @@ export class RetainingWallDb {
    */
   addItem(newItem) {
     const item = {
-      id: Date.now(),
+      id: RetainingWallDb.generateUniqueId(),
       name: newItem.name.trim(),
       totalH: Number(newItem.totalH) || 0,
       stemH: Number(newItem.stemH) || 0,
@@ -79,11 +91,11 @@ export class RetainingWallDb {
 
   /**
    * ID指定で削除
-   * @param {number} id
+   * @param {number|string} id
    */
   removeItem(id) {
-    const targetId = Number(id);
-    this.items = this.items.filter(item => item.id !== targetId);
+    const targetStr = String(id);
+    this.items = this.items.filter(item => String(item.id) !== targetStr);
   }
 
   /**
@@ -99,7 +111,7 @@ export class RetainingWallDb {
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      const cols = trimmed.split(',').map(c => c.trim());
+      const cols = trimmed.split(',').map(c => c.trim().replace(/^"(.*)"$/, '$1'));
       if (cols.length >= 6) {
         const totalH = parseFloat(cols[1]);
         const stemH = parseFloat(cols[2]);
@@ -109,8 +121,8 @@ export class RetainingWallDb {
 
         if (!isNaN(stemH) && !isNaN(w1)) {
           this.items.push({
-            id: Date.now() + idx,
-            name: cols[0] || `擁壁規格_${idx}`,
+            id: RetainingWallDb.generateUniqueId(),
+            name: cols[0] || `擁壁規格_${idx + 1}`,
             totalH: isNaN(totalH) ? stemH : totalH,
             stemH: stemH,
             w1: w1,
