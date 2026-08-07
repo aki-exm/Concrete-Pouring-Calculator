@@ -42,10 +42,14 @@ export class CanvasRenderer {
 
   zoomIn() {
     this.zoom = Math.min(this.zoom * 1.5, 500.0);
+    this.panX = 0;
+    this.panY = 0;
   }
 
   zoomOut() {
     this.zoom = Math.max(this.zoom / 1.5, 0.1);
+    this.panX = 0;
+    this.panY = 0;
   }
 
   initEvents() {

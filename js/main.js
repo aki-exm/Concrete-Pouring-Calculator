@@ -360,7 +360,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const reflectToSlabBtn = document.getElementById('reflect-to-slab-btn');
   const reflectToSlabAreaBtn = document.getElementById('reflect-to-slab-area-btn');
   const autoSortClockwiseBtn = document.getElementById('auto-sort-clockwise-btn');
-  const swapXyBtn = document.getElementById('swap-xy-btn');
   const deleteSelectedPointsBtn = document.getElementById('delete-selected-points-btn');
 
   const canvas = document.getElementById('csv-canvas');
@@ -445,22 +444,6 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCsvTable();
   });
 
-  if (swapXyBtn) {
-    swapXyBtn.addEventListener('click', () => {
-      if (csvPoints.length === 0) {
-        alert('反転する座標データがありません。');
-        return;
-      }
-      csvPoints.forEach(p => {
-        const temp = p.x;
-        p.x = p.y;
-        p.y = temp;
-      });
-      updateCsvCalculation();
-      renderCsvTable();
-      toast.show('X座標とY座標を反転・入れ替えました 🔀');
-    });
-  }
 
   csvFileInput.addEventListener('change', (e) => {
     const file = e.target.files[0];
