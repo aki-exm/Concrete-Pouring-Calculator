@@ -553,6 +553,22 @@ body {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  transition: all 0.25s ease;
+}
+
+.canvas-wrapper.is-fullscreen {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 9999;
+  border-radius: 0;
+  border: none;
+}
+
+.canvas-wrapper.is-fullscreen #csv-canvas {
+  height: calc(100vh - 42px);
 }
 
 .canvas-header {

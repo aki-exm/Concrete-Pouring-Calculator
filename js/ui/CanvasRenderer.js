@@ -23,6 +23,12 @@ export class CanvasRenderer {
     this.dragStartX = 0;
     this.dragStartY = 0;
 
+    // マルチタッチ・ピンチズーム用プロパティ
+    this.activePointers = new Map();
+    this.pinchStartDist = 0;
+    this.pinchStartZoom = 1.0;
+    this.pinchCenter = { x: 0, y: 0 };
+
     if (this.canvas) {
       this.initEvents();
     }
@@ -35,14 +41,17 @@ export class CanvasRenderer {
   }
 
   zoomIn() {
-    this.zoom = Math.min(this.zoom * 2.0, 500.0);
+    this.zoom = Math.min(this.zoom * 1.5, 500.0);
   }
 
   zoomOut() {
-    this.zoom = Math.max(this.zoom / 2.0, 0.1);
+    this.zoom = Math.max(this.zoom / 1.5, 0.1);
   }
 
   initEvents() {
+    // タッチスクロール防止
+    this.canvas.style.touchAction = 'none';
+
     // マウスホイールズーム
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
@@ -66,49 +75,111 @@ export class CanvasRenderer {
       }
     }, { passive: false });
 
-    // ポインターイベント (ドラッグ＆タップ)
+    // ポインターイベント (ドラッグ・タップ・ピンチズーム)
     this.canvas.addEventListener('pointerdown', (e) => {
-      this.isDragging = true;
-      this.pointerDownX = e.clientX;
-      this.pointerDownY = e.clientY;
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size === 1) {
+        this.isDragging = true;
+        this.pointerDownX = e.clientX;
+        this.pointerDownY = e.clientY;
+        this.dragStartX = e.clientX;
+        this.dragStartY = e.clientY;
+      } else if (this.activePointers.size === 2) {
+        // ピンチズーム開始
+        this.isDragging = false;
+        const pts = Array.from(this.activePointers.values());
+        this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        this.pinchStartZoom = this.zoom;
+
+        const rect = this.canvas.getBoundingClientRect();
+        this.pinchCenter = {
+          x: ((pts[0].x + pts[1].x) / 2) - rect.left,
+          y: ((pts[0].y + pts[1].y) / 2) - rect.top
+        };
+      }
+
       this.canvas.setPointerCapture(e.pointerId);
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
-      if (!this.isDragging) return;
-      const dx = e.clientX - this.dragStartX;
-      const dy = e.clientY - this.dragStartY;
-      this.panX += dx;
-      this.panY -= dy;
-      this.dragStartX = e.clientX;
-      this.dragStartY = e.clientY;
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
 
-      if (this.lastRenderArgs) {
-        this.render(...this.lastRenderArgs);
-      }
-    });
+      if (this.activePointers.size === 1 && this.isDragging) {
+        // 1本指ドラッグ (パン)
+        const dx = e.clientX - this.dragStartX;
+        const dy = e.clientY - this.dragStartY;
+        this.panX += dx;
+        this.panY -= dy;
+        this.dragStartX = e.clientX;
+        this.dragStartY = e.clientY;
 
-    this.canvas.addEventListener('pointerup', (e) => {
-      if (!this.isDragging) return;
-      this.isDragging = false;
-      this.canvas.releasePointerCapture(e.pointerId);
+        if (this.lastRenderArgs) {
+          this.render(...this.lastRenderArgs);
+        }
+      } else if (this.activePointers.size === 2) {
+        // 2本指ピンチズーム
+        const pts = Array.from(this.activePointers.values());
+        const currentDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
 
-      const totalMoveDist = Math.hypot(e.clientX - this.pointerDownX, e.clientY - this.pointerDownY);
+        if (this.pinchStartDist > 0) {
+          const ratio = currentDist / this.pinchStartDist;
+          const oldZoom = this.zoom;
+          const newZoom = Math.min(Math.max(this.pinchStartZoom * ratio, 0.1), 500.0);
 
-      // 移動量が12px未満の場合はタップ選択操作と判定
-      if (totalMoveDist < 12 && this.lastPoints && this.lastPoints.length > 0) {
-        const rect = this.canvas.getBoundingClientRect();
-        const touchX = e.clientX - rect.left;
-        const touchY = e.clientY - rect.top;
+          if (newZoom !== oldZoom) {
+            const rect = this.canvas.getBoundingClientRect();
+            const scaleRatio = newZoom / oldZoom;
+            const px = this.pinchCenter.x;
+            const py = this.pinchCenter.y;
 
-        const closestIdx = this.hitTest(touchX, touchY, rect.width, rect.height, this.lastPoints);
-        if (closestIdx !== -1 && typeof this.callbacks.onPointSelect === 'function') {
-          this.callbacks.onPointSelect(closestIdx);
+            this.panX = px - (px - this.panX) * scaleRatio;
+            this.panY = (rect.height - py) - ((rect.height - py) - this.panY) * scaleRatio;
+            this.zoom = newZoom;
+
+            if (this.lastRenderArgs) {
+              this.render(...this.lastRenderArgs);
+            }
+          }
         }
       }
     });
+
+    const handlePointerEnd = (e) => {
+      const wasSingleTouch = (this.activePointers.size === 1);
+      this.activePointers.delete(e.pointerId);
+
+      try {
+        if (this.canvas.hasPointerCapture(e.pointerId)) {
+          this.canvas.releasePointerCapture(e.pointerId);
+        }
+      } catch (_) {}
+
+      if (wasSingleTouch && this.isDragging) {
+        this.isDragging = false;
+        const totalMoveDist = Math.hypot(e.clientX - this.pointerDownX, e.clientY - this.pointerDownY);
+
+        // 移動量が14px未満の場合はタップ選択判定
+        if (totalMoveDist < 14 && this.lastPoints && this.lastPoints.length > 0) {
+          const rect = this.canvas.getBoundingClientRect();
+          const touchX = e.clientX - rect.left;
+          const touchY = e.clientY - rect.top;
+
+          const closestIdx = this.hitTest(touchX, touchY, rect.width, rect.height, this.lastPoints);
+          if (closestIdx !== -1 && typeof this.callbacks.onPointSelect === 'function') {
+            this.callbacks.onPointSelect(closestIdx);
+          }
+        }
+      }
+
+      if (this.activePointers.size === 0) {
+        this.isDragging = false;
+      }
+    };
+
+    this.canvas.addEventListener('pointerup', handlePointerEnd);
+    this.canvas.addEventListener('pointercancel', handlePointerEnd);
   }
 
   /**
@@ -136,7 +207,7 @@ export class CanvasRenderer {
     const toCanvasY = (csvX) => height - (offsetY + (csvX - minX) * scale);
 
     let closestIdx = -1;
-    let minDistance = 35; // 35px以内の判定限界
+    let minDistance = 42; // スマホでの指の太さに配慮した42px判定エリア
 
     points.forEach((p, idx) => {
       const cx = toCanvasX(p.y);

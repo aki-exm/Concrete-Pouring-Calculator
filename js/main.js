@@ -386,6 +386,23 @@ document.addEventListener('DOMContentLoaded', () => {
     renderCsvCanvas();
   });
 
+  const fullscreenBtn = document.getElementById('fullscreen-btn');
+  const canvasWrapper = document.querySelector('.canvas-wrapper');
+
+  if (fullscreenBtn && canvasWrapper) {
+    fullscreenBtn.addEventListener('click', () => {
+      const isFull = canvasWrapper.classList.toggle('is-fullscreen');
+      fullscreenBtn.textContent = isFull ? '✖' : '⛶';
+      fullscreenBtn.title = isFull ? '全画面解除' : '全画面表示';
+      if (isFull) {
+        toast.show('図面を全画面表示にしました 📱');
+      }
+      setTimeout(() => {
+        renderCsvCanvas();
+      }, 50);
+    });
+  }
+
   modeLengthBtn.addEventListener('click', () => {
     csvCalcMode = 'length';
     modeLengthBtn.classList.add('active');
@@ -532,12 +549,18 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (confirm(`選択中の ${selectedPointIndices.length} 点を削除してもよろしいですか？`)) {
+      // 選択されていない点のみを残す
       csvPoints = csvPoints.filter((_, idx) => !selectedPointIndices.includes(idx));
       selectedPointIndices = [];
 
-      updateCsvCalculation();
-      renderCsvTable();
-      toast.show('選択した座標点を削除しました 🗑️');
+      if (csvPoints.length === 0) {
+        csvContentContainer.classList.add('hidden');
+        toast.show('すべての座標点を削除しました 🗑️');
+      } else {
+        updateCsvCalculation();
+        renderCsvTable();
+        toast.show('選択した座標点を削除しました 🗑️');
+      }
     }
   });
 
