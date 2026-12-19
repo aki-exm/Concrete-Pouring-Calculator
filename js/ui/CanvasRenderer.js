@@ -267,7 +267,7 @@ export class CanvasRenderer {
       const cx = toCanvasX(p.y);
       const cy = toCanvasY(p.x);
       const dist = Math.hypot(touchX - cx, touchY - cy);
-      if (dist < minDistance) {
+      if (dist <= minDistance) {
         minDistance = dist;
         closestIdx = idx;
       }
@@ -399,7 +399,7 @@ export class CanvasRenderer {
     this.ctx.moveTo(axisOriginX, axisOriginY);
     this.ctx.lineTo(axisOriginX + axisLen, axisOriginY);
     this.ctx.lineTo(axisOriginX + axisLen - 4, axisOriginY - 3);
-    this.ctx.moveTo(axisOriginX + axisLen);
+    this.ctx.moveTo(axisOriginX + axisLen, axisOriginY);
     this.ctx.lineTo(axisOriginX + axisLen - 4, axisOriginY + 3);
     this.ctx.stroke();
     this.ctx.fillText('Y →', axisOriginX + axisLen + 4, axisOriginY + 4);

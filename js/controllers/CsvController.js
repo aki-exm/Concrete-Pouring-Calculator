@@ -181,6 +181,8 @@ export class CsvController {
           this.selectedPointIndices = [];
 
           if (this.csvPoints.length === 0) {
+            this.updateCalculation();
+            this.renderTable();
             if (this.csvContentContainer) this.csvContentContainer.classList.add('hidden');
             if (this.toast) this.toast.show('すべての座標点を削除しました 🗑️');
           } else {
