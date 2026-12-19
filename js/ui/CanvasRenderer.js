@@ -27,7 +27,7 @@ export class CanvasRenderer {
     this.activePointers = new Map();
     this.pinchStartDist = 0;
     this.pinchStartZoom = 1.0;
-    this.pinchCenter = { x: 0, y: 0 };
+    this.pinchLastCenter = { x: 0, y: 0 };
 
     if (this.canvas) {
       this.initEvents();
@@ -40,21 +40,72 @@ export class CanvasRenderer {
     this.panY = 0;
   }
 
+  /**
+   * 指定したキャンバス上の座標 (pivotX, pivotY) を不動点としてズームする
+   * @param {number} targetZoom
+   * @param {number} pivotX - キャンバス左端からのCSSピクセル座標
+   * @param {number} pivotY - キャンバス上端からのCSSピクセル座標
+   * @returns {boolean} ズーム値が変化したかどうか
+   */
+  zoomAt(targetZoom, pivotX, pivotY) {
+    const oldZoom = this.zoom;
+    const newZoom = Math.min(Math.max(targetZoom, 0.1), 500.0);
+    if (newZoom === oldZoom) return false;
+
+    const rect = this.canvas.getBoundingClientRect();
+    const scaleRatio = newZoom / oldZoom;
+    // render() はキャンバス中央 (w/2, h/2) を基準に拡大縮小するため、中央からの相対座標で補正する
+    const dx = pivotX - rect.width / 2;
+    const dy = rect.height / 2 - pivotY;
+
+    this.panX = dx - (dx - this.panX) * scaleRatio;
+    this.panY = dy - (dy - this.panY) * scaleRatio;
+    this.zoom = newZoom;
+    return true;
+  }
+
+  /**
+   * 現在の2本指ポインターからピンチ開始状態を初期化する
+   */
+  initPinchState() {
+    const pts = Array.from(this.activePointers.values());
+    if (pts.length < 2) return;
+
+    this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+    this.pinchStartZoom = this.zoom;
+
+    const rect = this.canvas.getBoundingClientRect();
+    this.pinchLastCenter = {
+      x: ((pts[0].x + pts[1].x) / 2) - rect.left,
+      y: ((pts[0].y + pts[1].y) / 2) - rect.top
+    };
+  }
+
   zoomIn() {
-    this.zoom = Math.min(this.zoom * 1.5, 500.0);
-    this.panX = 0;
-    this.panY = 0;
+    const oldZoom = this.zoom;
+    const newZoom = Math.min(oldZoom * 1.5, 500.0);
+    if (newZoom === oldZoom) return;
+    const scaleRatio = newZoom / oldZoom;
+    this.panX *= scaleRatio;
+    this.panY *= scaleRatio;
+    this.zoom = newZoom;
   }
 
   zoomOut() {
-    this.zoom = Math.max(this.zoom / 1.5, 0.1);
-    this.panX = 0;
-    this.panY = 0;
+    const oldZoom = this.zoom;
+    const newZoom = Math.max(oldZoom / 1.5, 0.1);
+    if (newZoom === oldZoom) return;
+    const scaleRatio = newZoom / oldZoom;
+    this.panX *= scaleRatio;
+    this.panY *= scaleRatio;
+    this.zoom = newZoom;
   }
 
   initEvents() {
-    // タッチスクロール防止
+    // タッチスクロール・ブラウザ標準ピンチズーム防止
     this.canvas.style.touchAction = 'none';
+    this.canvas.addEventListener('gesturestart', (e) => e.preventDefault());
+    this.canvas.addEventListener('gesturechange', (e) => e.preventDefault());
 
     // マウスホイールズーム
     this.canvas.addEventListener('wheel', (e) => {
@@ -63,18 +114,8 @@ export class CanvasRenderer {
       const pointerX = e.clientX - rect.left;
       const pointerY = e.clientY - rect.top;
 
-      const oldZoom = this.zoom;
       const zoomFactor = e.deltaY < 0 ? 1.35 : 0.65;
-      const newZoom = Math.min(Math.max(oldZoom * zoomFactor, 0.1), 500.0);
-
-      if (newZoom === oldZoom) return;
-
-      const scaleRatio = newZoom / oldZoom;
-      this.panX = pointerX - (pointerX - this.panX) * scaleRatio;
-      this.panY = (rect.height - pointerY) - ((rect.height - pointerY) - this.panY) * scaleRatio;
-      this.zoom = newZoom;
-
-      if (this.lastRenderArgs) {
+      if (this.zoomAt(this.zoom * zoomFactor, pointerX, pointerY) && this.lastRenderArgs) {
         this.render(...this.lastRenderArgs);
       }
     }, { passive: false });
@@ -92,18 +133,12 @@ export class CanvasRenderer {
       } else if (this.activePointers.size === 2) {
         // ピンチズーム開始
         this.isDragging = false;
-        const pts = Array.from(this.activePointers.values());
-        this.pinchStartDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-        this.pinchStartZoom = this.zoom;
-
-        const rect = this.canvas.getBoundingClientRect();
-        this.pinchCenter = {
-          x: ((pts[0].x + pts[1].x) / 2) - rect.left,
-          y: ((pts[0].y + pts[1].y) / 2) - rect.top
-        };
+        this.initPinchState();
       }
 
-      this.canvas.setPointerCapture(e.pointerId);
+      try {
+        this.canvas.setPointerCapture(e.pointerId);
+      } catch (_) {}
     });
 
     this.canvas.addEventListener('pointermove', (e) => {
@@ -123,29 +158,41 @@ export class CanvasRenderer {
           this.render(...this.lastRenderArgs);
         }
       } else if (this.activePointers.size === 2) {
-        // 2本指ピンチズーム
+        // 2本指ピンチズーム＋平行移動追従
         const pts = Array.from(this.activePointers.values());
         const currentDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+        const rect = this.canvas.getBoundingClientRect();
+        const currentCenter = {
+          x: ((pts[0].x + pts[1].x) / 2) - rect.left,
+          y: ((pts[0].y + pts[1].y) / 2) - rect.top
+        };
 
-        if (this.pinchStartDist > 0) {
-          const ratio = currentDist / this.pinchStartDist;
-          const oldZoom = this.zoom;
-          const newZoom = Math.min(Math.max(this.pinchStartZoom * ratio, 0.1), 500.0);
+        let needsRender = false;
 
-          if (newZoom !== oldZoom) {
-            const rect = this.canvas.getBoundingClientRect();
-            const scaleRatio = newZoom / oldZoom;
-            const px = this.pinchCenter.x;
-            const py = this.pinchCenter.y;
+        // 2本指の中心移動に合わせて平行移動
+        const moveX = currentCenter.x - this.pinchLastCenter.x;
+        const moveY = currentCenter.y - this.pinchLastCenter.y;
+        if (moveX !== 0 || moveY !== 0) {
+          this.panX += moveX;
+          this.panY -= moveY;
+          needsRender = true;
+        }
 
-            this.panX = px - (px - this.panX) * scaleRatio;
-            this.panY = (rect.height - py) - ((rect.height - py) - this.panY) * scaleRatio;
-            this.zoom = newZoom;
-
-            if (this.lastRenderArgs) {
-              this.render(...this.lastRenderArgs);
-            }
+        // 現在の2本指の中心を不動点として拡大・縮小
+        if (this.pinchStartDist > 0 && currentDist > 0) {
+          const targetZoom = this.pinchStartZoom * (currentDist / this.pinchStartDist);
+          if (this.zoomAt(targetZoom, currentCenter.x, currentCenter.y)) {
+            needsRender = true;
           }
+        } else if (currentDist > 0) {
+          this.pinchStartDist = currentDist;
+          this.pinchStartZoom = this.zoom;
+        }
+
+        this.pinchLastCenter = currentCenter;
+
+        if (needsRender && this.lastRenderArgs) {
+          this.render(...this.lastRenderArgs);
         }
       }
     });
@@ -175,6 +222,9 @@ export class CanvasRenderer {
             this.callbacks.onPointSelect(closestIdx);
           }
         }
+      } else if (this.activePointers.size === 2) {
+        // 3本指以上から2本指へ戻った場合にピンチ基準を再初期化
+        this.initPinchState();
       }
 
       if (this.activePointers.size === 0) {
