@@ -1,5 +1,5 @@
 /**
- * コンクリート打設量計算支援アプリ v5.0.0
+ * コンクリート打設量計算支援アプリ v5.0.3
  * メインアプリケーション統合エントリーポイント
  */
 
@@ -182,8 +182,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // 5. PWA (Service Worker) 登録＆自動更新検出通知
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js').then((registration) => {
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((registration) => {
         console.log('[SW] Registered with scope:', registration.scope);
+        registration.update().catch(() => {});
 
         // 新しい Service Worker が待機中（更新可能）の場合の検知
         registration.addEventListener('updatefound', () => {

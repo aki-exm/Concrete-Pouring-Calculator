@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pour-calc-v5.0.2-1';
+const CACHE_NAME = 'pour-calc-v5.0.3';
 const ASSETS = [
   './',
   './index.html',
@@ -25,12 +25,22 @@ const ASSETS = [
   './js/controllers/TruckControllerUI.js'
 ];
 
-// インストール時にキャッシュを保持（失敗に強い安全設計）
+// インストール時にHTTPキャッシュをバイパスして最新アセットを取得・保存
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      console.log('[Service Worker] Caching all local assets');
-      return cache.addAll(ASSETS).catch(err => console.error('Cache addAll error:', err));
+      console.log('[Service Worker] Caching fresh local assets:', CACHE_NAME);
+      return Promise.all(
+        ASSETS.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((response) => {
+              if (response && response.ok) {
+                return cache.put(url, response);
+              }
+            })
+            .catch((err) => console.error('Cache fetch error:', url, err))
+        )
+      );
     })
   );
   self.skipWaiting();
@@ -53,15 +63,43 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// フェッチ制御 (キャッシュ優先 ＋ 外部リソース動的キャッシュ戦略)
+// フェッチ制御 (同一オリジンはネットワーク優先＋オフライン時キャッシュフォールバック)
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin === self.location.origin) {
+    event.respondWith(
+      fetch(event.request.url, { cache: 'no-cache' })
+        .then((response) => {
+          if (response && response.status === 200) {
+            const responseToCache = response.clone();
+            caches.open(CACHE_NAME).then((cache) => {
+              cache.put(event.request, responseToCache);
+            });
+          }
+          return response;
+        })
+        .catch(() => {
+          return caches.match(event.request).then((cachedResponse) => {
+            if (cachedResponse) return cachedResponse;
+            if (event.request.mode === 'navigate') {
+              return caches.match('./index.html');
+            }
+          });
+        })
+    );
+    return;
+  }
+
+  // 外部リソース（フォント等）はキャッシュ優先＋動的キャッシュ
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
       return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200 || response.type !== 'basic') {
+        if (!response || response.status !== 200) {
           return response;
         }
         const responseToCache = response.clone();
@@ -69,9 +107,6 @@ self.addEventListener('fetch', (event) => {
           cache.put(event.request, responseToCache);
         });
         return response;
-      }).catch(() => {
-        // オフライン時のフォールバック
-        return caches.match('./index.html');
       });
     })
   );

@@ -176,18 +176,28 @@ export class CsvController {
           return;
         }
 
-        if (confirm(`選択中の ${this.selectedPointIndices.length} 点を削除してもよろしいですか？`)) {
+        const selectedNames = this.selectedPointIndices
+          .map(idx => this.csvPoints[idx]?.name)
+          .filter(Boolean);
+        const previewNames = selectedNames.length <= 5
+          ? selectedNames.join(', ')
+          : `${selectedNames.slice(0, 5).join(', ')} ほか${selectedNames.length - 5}点`;
+        const confirmMsg = previewNames
+          ? `選択中の ${this.selectedPointIndices.length} 点（${previewNames}）を削除してもよろしいですか？`
+          : `選択中の ${this.selectedPointIndices.length} 点を削除してもよろしいですか？`;
+
+        if (confirm(confirmMsg)) {
           this.csvPoints = this.csvPoints.filter((_, idx) => !this.selectedPointIndices.includes(idx));
           this.selectedPointIndices = [];
 
           if (this.csvPoints.length === 0) {
-            this.updateCalculation();
             this.renderTable();
+            this.updateCalculation();
             if (this.csvContentContainer) this.csvContentContainer.classList.add('hidden');
             if (this.toast) this.toast.show('すべての座標点を削除しました 🗑️');
           } else {
-            this.updateCalculation();
             this.renderTable();
+            this.updateCalculation();
             if (this.toast) this.toast.show('選択した座標点を削除しました 🗑️');
           }
         }

@@ -618,21 +618,12 @@
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.0.2</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.0.3</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>
   </div>
 
   <script type="module" src="js/main.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('sw.js')
-          .then(reg => console.log('Service Worker 登録成功:', reg.scope))
-          .catch(err => console.log('Service Worker 登録失敗:', err));
-      });
-    }
-  </script>
 </body>
 </html>
