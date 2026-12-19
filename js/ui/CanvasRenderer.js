@@ -52,7 +52,7 @@ export class CanvasRenderer {
     const newZoom = Math.min(Math.max(targetZoom, 0.1), 500.0);
     if (newZoom === oldZoom) return false;
 
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = this.canvas ? this.canvas.getBoundingClientRect() : { width: 0, height: 0 };
     const scaleRatio = newZoom / oldZoom;
     // render() はキャンバス中央 (w/2, h/2) を基準に拡大縮小するため、中央からの相対座標で補正する
     const dx = pivotX - rect.width / 2;
@@ -81,24 +81,21 @@ export class CanvasRenderer {
     };
   }
 
+  /**
+   * キャンバス中央を基準に倍率指定でズームする
+   * @param {number} factor
+   */
+  zoomByCenter(factor) {
+    const rect = this.canvas ? this.canvas.getBoundingClientRect() : { width: 0, height: 0 };
+    this.zoomAt(this.zoom * factor, rect.width / 2, rect.height / 2);
+  }
+
   zoomIn() {
-    const oldZoom = this.zoom;
-    const newZoom = Math.min(oldZoom * 1.5, 500.0);
-    if (newZoom === oldZoom) return;
-    const scaleRatio = newZoom / oldZoom;
-    this.panX *= scaleRatio;
-    this.panY *= scaleRatio;
-    this.zoom = newZoom;
+    this.zoomByCenter(1.5);
   }
 
   zoomOut() {
-    const oldZoom = this.zoom;
-    const newZoom = Math.max(oldZoom / 1.5, 0.1);
-    if (newZoom === oldZoom) return;
-    const scaleRatio = newZoom / oldZoom;
-    this.panX *= scaleRatio;
-    this.panY *= scaleRatio;
-    this.zoom = newZoom;
+    this.zoomByCenter(1 / 1.5);
   }
 
   initEvents() {
@@ -237,16 +234,20 @@ export class CanvasRenderer {
   }
 
   /**
-   * タップ位置に対応する一番近い点のインデックスを取得
+   * 測量座標（X: 上向き, Y: 右向き）からキャンバス座標への変換関数を生成する
+   * @param {number} width
+   * @param {number} height
+   * @param {Array<{x: number, y: number}>} points
+   * @returns {{ toCanvasX: (csvY: number) => number, toCanvasY: (csvX: number) => number }}
    */
-  hitTest(touchX, touchY, width, height, points) {
+  computeTransform(width, height, points) {
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    points.forEach(p => {
+    for (const p of points) {
       if (p.x < minX) minX = p.x;
       if (p.x > maxX) maxX = p.x;
       if (p.y < minY) minY = p.y;
       if (p.y > maxY) maxY = p.y;
-    });
+    }
 
     const padding = 40;
     const rangeX = (maxX - minX) || 1;
@@ -257,8 +258,17 @@ export class CanvasRenderer {
     const offsetX = ((width - rangeY * scale) / 2) + this.panX;
     const offsetY = ((height - rangeX * scale) / 2) + this.panY;
 
-    const toCanvasX = (csvY) => offsetX + (csvY - minY) * scale;
-    const toCanvasY = (csvX) => height - (offsetY + (csvX - minX) * scale);
+    return {
+      toCanvasX: (csvY) => offsetX + (csvY - minY) * scale,
+      toCanvasY: (csvX) => height - (offsetY + (csvX - minX) * scale)
+    };
+  }
+
+  /**
+   * タップ位置に対応する一番近い点のインデックスを取得
+   */
+  hitTest(touchX, touchY, width, height, points) {
+    const { toCanvasX, toCanvasY } = this.computeTransform(width, height, points);
 
     let closestIdx = -1;
     let minDistance = 42; // スマホでの指の太さに配慮した42px判定エリア
@@ -296,37 +306,28 @@ export class CanvasRenderer {
     }
 
     const rect = this.canvas.getBoundingClientRect();
-    this.canvas.width = rect.width * window.devicePixelRatio;
-    this.canvas.height = rect.height * window.devicePixelRatio;
-    this.ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+    const dpr = window.devicePixelRatio || 1;
+    this.canvas.width = rect.width * dpr;
+    this.canvas.height = rect.height * dpr;
+    this.ctx.scale(dpr, dpr);
 
     const w = rect.width;
     const h = rect.height;
 
     this.ctx.clearRect(0, 0, w, h);
 
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    points.forEach(p => {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    });
+    const transform = this.computeTransform(w, h, points);
+    const selectedSet = new Set(selectedIndices);
 
-    const padding = 40;
-    const rangeX = (maxX - minX) || 1;
-    const rangeY = (maxY - minY) || 1;
+    this.renderGeometry(points, selectedIndices, mode, polygonPoints, transform);
+    this.renderPoints(points, selectedSet, mode, transform);
+    this.renderAxisIndicator(h);
+  }
 
-    const baseScale = Math.min((w - padding * 2) / rangeY, (h - padding * 2) / rangeX);
-    const scale = baseScale * this.zoom;
-
-    const offsetX = ((w - rangeY * scale) / 2) + this.panX;
-    const offsetY = ((h - rangeX * scale) / 2) + this.panY;
-
-    const toCanvasX = (csvY) => offsetX + (csvY - minY) * scale;
-    const toCanvasY = (csvX) => h - (offsetY + (csvX - minX) * scale);
-
-    // 折れ線・多角形描画
+  /**
+   * 折れ線または多角形を描画する
+   */
+  renderGeometry(points, selectedIndices, mode, polygonPoints, { toCanvasX, toCanvasY }) {
     if (mode === 'length' && selectedIndices.length > 1) {
       this.ctx.beginPath();
       const startPt = points[selectedIndices[0]];
@@ -353,12 +354,16 @@ export class CanvasRenderer {
       this.ctx.lineWidth = 3;
       this.ctx.stroke();
     }
+  }
 
-    // 点・文字描画
+  /**
+   * 各座標点と点名ラベルを描画する
+   */
+  renderPoints(points, selectedSet, mode, { toCanvasX, toCanvasY }) {
     points.forEach((p, idx) => {
       const cx = toCanvasX(p.y);
       const cy = toCanvasY(p.x);
-      const isSelected = selectedIndices.includes(idx);
+      const isSelected = selectedSet.has(idx);
 
       this.ctx.beginPath();
       this.ctx.arc(cx, cy, isSelected ? 8 : 5, 0, Math.PI * 2);
@@ -372,10 +377,14 @@ export class CanvasRenderer {
       this.ctx.font = isSelected ? 'bold 12px sans-serif' : '10px sans-serif';
       this.ctx.fillText(p.name, cx + 10, cy + 4);
     });
+  }
 
-    // 測量軸インジケーター描画 (X: ↑ / Y: →)
+  /**
+   * 測量軸インジケーター (X: ↑ / Y: →) を描画する
+   */
+  renderAxisIndicator(height) {
     const axisOriginX = 35;
-    const axisOriginY = h - 25;
+    const axisOriginY = height - 25;
     const axisLen = 22;
 
     this.ctx.save();

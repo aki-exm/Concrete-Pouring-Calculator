@@ -1,4 +1,11 @@
 import { WallCalculator } from '../models/WallCalculator.js';
+import {
+  bindModalEvents,
+  bindToggleVisibility,
+  syncToggleVisibility,
+  updateAdditionRow,
+  formatGrossLabel
+} from '../ui/SettingsModalHelper.js';
 
 /**
  * 竪壁（たてかべ）計算タブコントローラー
@@ -69,43 +76,20 @@ export class WallController {
   }
 
   initEvents() {
-    if (this.wallSettingsBtn) {
-      this.wallSettingsBtn.addEventListener('click', () => this.openModal());
-    }
-    if (this.wallModalCloseBtn) {
-      this.wallModalCloseBtn.addEventListener('click', () => this.closeModal());
-    }
-    if (this.wallModalSaveBtn) {
-      this.wallModalSaveBtn.addEventListener('click', () => {
-        this.closeModal();
+    bindModalEvents({
+      modalEl: this.wallSettingsModal,
+      openBtn: this.wallSettingsBtn,
+      closeBtn: this.wallModalCloseBtn,
+      saveBtn: this.wallModalSaveBtn,
+      onSave: () => {
         if (this.toast) this.toast.show('竪壁の設定を保存・反映しました ⚙️');
-      });
-    }
+      }
+    });
 
-    if (this.wallLossToggle) {
-      this.wallLossToggle.addEventListener('change', () => {
-        this.wallLossInputs.classList.toggle('hidden', !this.wallLossToggle.checked);
-        this.calculate();
-      });
-    }
-    if (this.wallPumpToggle) {
-      this.wallPumpToggle.addEventListener('change', () => {
-        this.wallPumpInputs.classList.toggle('hidden', !this.wallPumpToggle.checked);
-        this.calculate();
-      });
-    }
-    if (this.wallHaunchToggle) {
-      this.wallHaunchToggle.addEventListener('change', () => {
-        this.wallHaunchInputs.classList.toggle('hidden', !this.wallHaunchToggle.checked);
-        this.calculate();
-      });
-    }
-    if (this.wallSlabHaunchToggle) {
-      this.wallSlabHaunchToggle.addEventListener('change', () => {
-        this.wallSlabHaunchInputs.classList.toggle('hidden', !this.wallSlabHaunchToggle.checked);
-        this.calculate();
-      });
-    }
+    bindToggleVisibility(this.wallLossToggle, this.wallLossInputs, () => this.calculate());
+    bindToggleVisibility(this.wallPumpToggle, this.wallPumpInputs, () => this.calculate());
+    bindToggleVisibility(this.wallHaunchToggle, this.wallHaunchInputs, () => this.calculate());
+    bindToggleVisibility(this.wallSlabHaunchToggle, this.wallSlabHaunchInputs, () => this.calculate());
 
     [
       this.wallH, this.wallL, this.wallW1, this.wallW2,
@@ -122,50 +106,75 @@ export class WallController {
     if (this.sendToTruckBtn) {
       this.sendToTruckBtn.addEventListener('click', () => {
         if (typeof this.onNavigateToTruck === 'function') {
-          this.onNavigateToTruck({
-            targetVol: this.currentResult.volGross,
-            wallArea: this.currentResult.area,
-            wallH: this.wallH.value,
-            wallL: this.wallL.value,
-            wallW1: this.wallW1.value,
-            wallW2: this.wallW2.value,
-            haunchEnabled: this.wallHaunchToggle ? this.wallHaunchToggle.checked : false,
-            haunchHeight: this.wallHaunchH ? this.wallHaunchH.value : 0,
-            haunchLength: this.wallHaunchL ? this.wallHaunchL.value : 0,
-            haunchCount: this.wallHaunchN ? this.wallHaunchN.value : 0,
-            slabHaunchEnabled: this.wallSlabHaunchToggle ? this.wallSlabHaunchToggle.checked : false,
-            slabHaunchSize: this.wallSlabHaunchSize ? this.wallSlabHaunchSize.value : 0
-          });
+          this.onNavigateToTruck(this.getTruckTransferData());
         }
       });
     }
   }
 
-  openModal() {
-    if (this.wallSettingsModal) this.wallSettingsModal.classList.remove('hidden');
+  /**
+   * 外部タブ（座標CSV等）から延長を反映する
+   * @param {number} lengthVal
+   */
+  setLength(lengthVal) {
+    if (this.wallL) this.wallL.value = Number(lengthVal).toFixed(3);
+    this.calculate();
   }
 
-  closeModal() {
-    if (this.wallSettingsModal) this.wallSettingsModal.classList.add('hidden');
+  /**
+   * 擁壁DBの寸法を竪壁入力欄へ反映する
+   * @param {{ stemH: number, w1: number, w2: number }} item
+   */
+  applyDbDimensions({ stemH, w1, w2 }) {
+    if (this.wallH) this.wallH.value = stemH > 0 ? stemH.toFixed(2) : '';
+    if (this.wallW1) this.wallW1.value = w1 > 0 ? w1.toFixed(2) : '';
+    if (this.wallW2) this.wallW2.value = w2 > 0 ? w2.toFixed(2) : '';
+    this.calculate();
+  }
+
+  /**
+   * 生コン車タブへ引き渡す竪壁データ一式を生成する
+   * @returns {Object}
+   */
+  getTruckTransferData() {
+    return {
+      targetVol: this.currentResult.volGross,
+      wallArea: this.currentResult.area,
+      wallH: this.wallH ? this.wallH.value : '',
+      wallL: this.wallL ? this.wallL.value : '',
+      wallW1: this.wallW1 ? this.wallW1.value : '',
+      wallW2: this.wallW2 ? this.wallW2.value : '',
+      haunchEnabled: this.wallHaunchToggle ? this.wallHaunchToggle.checked : false,
+      haunchHeight: this.wallHaunchH ? this.wallHaunchH.value : 0,
+      haunchLength: this.wallHaunchL ? this.wallHaunchL.value : 0,
+      haunchCount: this.wallHaunchN ? this.wallHaunchN.value : 0,
+      slabHaunchEnabled: this.wallSlabHaunchToggle ? this.wallSlabHaunchToggle.checked : false,
+      slabHaunchSize: this.wallSlabHaunchSize ? this.wallSlabHaunchSize.value : 0
+    };
   }
 
   calculate() {
     if (!this.wallH) return;
+
+    const lossEnabled = this.wallLossToggle ? this.wallLossToggle.checked : true;
+    const pumpEnabled = this.wallPumpToggle ? this.wallPumpToggle.checked : false;
+    const haunchEnabled = this.wallHaunchToggle ? this.wallHaunchToggle.checked : false;
+    const slabHaunchEnabled = this.wallSlabHaunchToggle ? this.wallSlabHaunchToggle.checked : false;
 
     this.currentResult = WallCalculator.calculate({
       height: this.wallH.value,
       length: this.wallL.value,
       w1: this.wallW1.value,
       w2: this.wallW2.value,
-      lossEnabled: this.wallLossToggle ? this.wallLossToggle.checked : true,
+      lossEnabled,
       loss: this.wallLossVal ? this.wallLossVal.value : 5.0,
-      pumpEnabled: this.wallPumpToggle ? this.wallPumpToggle.checked : false,
+      pumpEnabled,
       pumpVolume: this.wallPumpVal ? this.wallPumpVal.value : 0.3,
-      haunchEnabled: this.wallHaunchToggle ? this.wallHaunchToggle.checked : false,
+      haunchEnabled,
       haunchHeight: this.wallHaunchH ? this.wallHaunchH.value : 0,
       haunchLength: this.wallHaunchL ? this.wallHaunchL.value : 0,
       haunchCount: this.wallHaunchN ? this.wallHaunchN.value : 0,
-      slabHaunchEnabled: this.wallSlabHaunchToggle ? this.wallSlabHaunchToggle.checked : false,
+      slabHaunchEnabled,
       slabHaunchSize: this.wallSlabHaunchSize ? this.wallSlabHaunchSize.value : 0
     });
 
@@ -173,31 +182,20 @@ export class WallController {
       this.wallVolNetRes.textContent = `${this.currentResult.volNet.toFixed(2)} m³`;
     }
 
-    if (this.wallHaunchToggle && this.wallHaunchToggle.checked && this.currentResult.volVertHaunch > 0) {
-      if (this.wallHaunchRow) this.wallHaunchRow.classList.remove('hidden');
-      if (this.wallVolHaunchRes) this.wallVolHaunchRes.textContent = `+${this.currentResult.volVertHaunch.toFixed(2)} m³`;
-    } else {
-      if (this.wallHaunchRow) this.wallHaunchRow.classList.add('hidden');
-    }
+    updateAdditionRow(this.wallHaunchRow, this.wallVolHaunchRes, haunchEnabled, this.currentResult.volVertHaunch);
+    updateAdditionRow(this.wallSlabHaunchRow, this.wallVolSlabHaunchRes, slabHaunchEnabled, this.currentResult.volSlabHaunch);
+    updateAdditionRow(this.wallPumpRow, this.wallPumpAddRes, pumpEnabled, this.currentResult.pumpAdd);
 
-    if (this.wallSlabHaunchToggle && this.wallSlabHaunchToggle.checked && this.currentResult.volSlabHaunch > 0) {
-      if (this.wallSlabHaunchRow) this.wallSlabHaunchRow.classList.remove('hidden');
-      if (this.wallVolSlabHaunchRes) this.wallVolSlabHaunchRes.textContent = `+${this.currentResult.volSlabHaunch.toFixed(2)} m³`;
-    } else {
-      if (this.wallSlabHaunchRow) this.wallSlabHaunchRow.classList.add('hidden');
+    if (this.wallGrossLabel) {
+      this.wallGrossLabel.textContent = formatGrossLabel(
+        lossEnabled,
+        this.wallLossVal ? this.wallLossVal.value : 5.0,
+        pumpEnabled
+      );
     }
-
-    if (this.wallPumpToggle && this.wallPumpToggle.checked && this.currentResult.pumpAdd > 0) {
-      if (this.wallPumpRow) this.wallPumpRow.classList.remove('hidden');
-      if (this.wallPumpAddRes) this.wallPumpAddRes.textContent = `+${this.currentResult.pumpAdd.toFixed(2)} m³`;
-    } else {
-      if (this.wallPumpRow) this.wallPumpRow.classList.add('hidden');
+    if (this.wallVolGrossRes) {
+      this.wallVolGrossRes.textContent = `${this.currentResult.volGross.toFixed(2)} m³`;
     }
-
-    const lossText = (this.wallLossToggle && this.wallLossToggle.checked) ? `ロス${this.wallLossVal.value}%込` : 'ロス無';
-    const pumpText = (this.wallPumpToggle && this.wallPumpToggle.checked) ? '・ポンプ込' : '';
-    if (this.wallGrossLabel) this.wallGrossLabel.textContent = `必要体積 (${lossText}${pumpText}):`;
-    if (this.wallVolGrossRes) this.wallVolGrossRes.textContent = `${this.currentResult.volGross.toFixed(2)} m³`;
 
     if (typeof this.onStateChange === 'function') {
       this.onStateChange();
@@ -238,29 +236,25 @@ export class WallController {
     if (state.wallW1 !== undefined && this.wallW1) this.wallW1.value = state.wallW1;
     if (state.wallW2 !== undefined && this.wallW2) this.wallW2.value = state.wallW2;
 
-    if (state.wallLossEnabled !== undefined && this.wallLossToggle) {
-      this.wallLossToggle.checked = Boolean(state.wallLossEnabled);
-      if (this.wallLossInputs) this.wallLossInputs.classList.toggle('hidden', !this.wallLossToggle.checked);
+    if (state.wallLossEnabled !== undefined) {
+      syncToggleVisibility(this.wallLossToggle, this.wallLossInputs, state.wallLossEnabled);
     }
     if (state.wallLossVal !== undefined && this.wallLossVal) this.wallLossVal.value = state.wallLossVal;
 
-    if (state.wallPumpEnabled !== undefined && this.wallPumpToggle) {
-      this.wallPumpToggle.checked = Boolean(state.wallPumpEnabled);
-      if (this.wallPumpInputs) this.wallPumpInputs.classList.toggle('hidden', !this.wallPumpToggle.checked);
+    if (state.wallPumpEnabled !== undefined) {
+      syncToggleVisibility(this.wallPumpToggle, this.wallPumpInputs, state.wallPumpEnabled);
     }
     if (state.wallPumpVal !== undefined && this.wallPumpVal) this.wallPumpVal.value = state.wallPumpVal;
 
-    if (state.wallHaunchEnabled !== undefined && this.wallHaunchToggle) {
-      this.wallHaunchToggle.checked = Boolean(state.wallHaunchEnabled);
-      if (this.wallHaunchInputs) this.wallHaunchInputs.classList.toggle('hidden', !this.wallHaunchToggle.checked);
+    if (state.wallHaunchEnabled !== undefined) {
+      syncToggleVisibility(this.wallHaunchToggle, this.wallHaunchInputs, state.wallHaunchEnabled);
     }
     if (state.wallHaunchH !== undefined && this.wallHaunchH) this.wallHaunchH.value = state.wallHaunchH;
     if (state.wallHaunchL !== undefined && this.wallHaunchL) this.wallHaunchL.value = state.wallHaunchL;
     if (state.wallHaunchN !== undefined && this.wallHaunchN) this.wallHaunchN.value = state.wallHaunchN;
 
-    if (state.wallSlabHaunchEnabled !== undefined && this.wallSlabHaunchToggle) {
-      this.wallSlabHaunchToggle.checked = Boolean(state.wallSlabHaunchEnabled);
-      if (this.wallSlabHaunchInputs) this.wallSlabHaunchInputs.classList.toggle('hidden', !this.wallSlabHaunchToggle.checked);
+    if (state.wallSlabHaunchEnabled !== undefined) {
+      syncToggleVisibility(this.wallSlabHaunchToggle, this.wallSlabHaunchInputs, state.wallSlabHaunchEnabled);
     }
     if (state.wallSlabHaunchSize !== undefined && this.wallSlabHaunchSize) {
       this.wallSlabHaunchSize.value = state.wallSlabHaunchSize;

@@ -1,5 +1,31 @@
 # 変更履歴 (CHANGELOG)
 
+## [v5.2.0] - 2026-12-19
+
+### リファクタリング・品質改善 (Refactored & Fixed)
+- **計算モデル自動検証テストの追加**:
+  - `tests/models.test.mjs` およびブラウザ実行用 `tests/index.html` を追加し、竪壁・底板・生コン車・座標CSV・擁壁DB・文字コード判定の動作を検証可能に整備
+- **図面描画（CanvasRenderer）の重複解消と責務分割**:
+  - `hitTest()` と `render()` で重複していた座標変換ロジックを `computeTransform()` へ集約し、`render()` をジオメトリ・点・測量軸の個別メソッドへ分割、`zoomIn/zoomOut` を `zoomAt` ベースへ統一
+  - 選択済み点の判定を `Set` 化し、`TableComponent` とあわせて探索効率を改善
+- **計算・設定モーダル・保存処理の共通化**:
+  - ロス率・ポンプ打ち加算を `js/models/VolumeUtils.js` へ共通化し、`WallCalculator` の旧不要引数を整理
+  - モーダル開閉（背景クリック閉じ含む）・トグル連動・加算内訳行更新を `js/ui/SettingsModalHelper.js` へ統一
+  - `StorageManager` の旧バージョン互換移行ロジックを `loadWithMigration()` へ統合
+- **タブ間連携の疎結合化と状態保持の改善**:
+  - `main.js` から他コントローラー内部DOMへの直接書き込みを廃止し、各コントローラーの専用メソッド経由へ整理
+  - 竪壁→生コン車引き渡しデータの生成を `WallController.getTruckTransferData()` に一本化
+  - 生コン車タブのハンチ補正条件を LocalStorage 保存・Undo 復元対象へ追加
+- **擁壁DB CSV入出力の堅牢化**:
+  - 引用符・カンマ・二重引用符エスケープ対応の `js/utils/CsvUtils.js` を新設し、`CoordinateParser`・`RetainingWallDb` で共有
+  - 擁壁DBのCSV読み込み後に入力値をリセットして同一ファイルの再選択に対応、書き出し後の一時URLを解放
+- **CSS非表示ルール・未定義変数/クラスの修正**:
+  - 共通の `.hidden:not(.toast)` を定義し、ハンチ/ポンプ内訳行や自動整列ボタンが正しく非表示制御されるよう修正
+  - 未定義の `--text-main` を `--text-primary` に統一し、未定義クラス（`.card-header-with-action` 等）の定義追加および `Toast.js` のインラインスタイルをCSSクラス化
+- **PWA Service Worker 更新通知の整合性改善**:
+  - `sw.js` の即時 `skipWaiting()` を「更新」ボタン押下時の `SKIP_WAITING` メッセージ応答へ変更し、更新バナーとリロード制御を整合化
+  - 外部リソース取得のオフライン失敗時フォールバックを追加し、キャッシュバージョンを `v5.2.0` へ更新
+
 ## [v5.1.0] - 2026-12-19
 
 ### 変更・UI改善 (Changed & Improved)

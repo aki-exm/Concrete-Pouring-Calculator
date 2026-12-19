@@ -76,7 +76,11 @@ export class WallDbController {
     if (this.dbCsvFileInput) {
       this.dbCsvFileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
-        if (file) this.importCsv(file);
+        if (file) {
+          this.importCsv(file);
+          // 同じCSVファイルを再選択できるように入力値をリセット
+          e.target.value = '';
+        }
       });
     }
 
@@ -186,6 +190,7 @@ export class WallDbController {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
     if (this.toast) this.toast.show('擁壁CSVを出力ダウンロードしました 📤');
   }
 

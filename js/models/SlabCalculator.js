@@ -1,3 +1,5 @@
+import { toNonNegativeNumber, applyLossAndPump } from './VolumeUtils.js';
+
 /**
  * 底板体積計算モデル
  * 寸法モード（幅・延長・厚み）および面積モード（面積・厚み）の計算を行うクラス
@@ -28,30 +30,28 @@ export class SlabCalculator {
     pumpEnabled = false,
     pumpVolume = 0.3
   }) {
-    const t = Math.max(0, Number(thickness) || 0);
+    const t = toNonNegativeNumber(thickness);
     let volBase = 0;
 
     if (mode === 'dim') {
-      const w = Math.max(0, Number(width) || 0);
-      const l = Math.max(0, Number(length) || 0);
+      const w = toNonNegativeNumber(width);
+      const l = toNonNegativeNumber(length);
       volBase = w * l * t;
     } else {
-      const a = Math.max(0, Number(area) || 0);
+      const a = toNonNegativeNumber(area);
       volBase = a * t;
     }
 
     // 設計体積 = 本体体積
     const volNet = volBase;
 
-    // ロス込体積
-    const lossRate = lossEnabled ? Math.max(0, Number(loss) || 0) : 0;
-    const volLoss = volNet * (1 + lossRate / 100);
-
-    // ポンプ打ち加算量
-    const pumpAdd = pumpEnabled ? Math.max(0, Number(pumpVolume) || 0) : 0;
-
-    // 最終必要体積
-    const volGross = volLoss + pumpAdd;
+    // ロス率・ポンプ打ち加算
+    const { volLoss, pumpAdd, volGross } = applyLossAndPump(volNet, {
+      lossEnabled,
+      loss,
+      pumpEnabled,
+      pumpVolume
+    });
 
     return {
       volBase,

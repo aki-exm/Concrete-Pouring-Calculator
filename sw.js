@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pour-calc-v5.1.0';
+const CACHE_NAME = 'pour-calc-v5.2.0';
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './icon-512.png',
   './retaining_wall_db.csv',
   './js/main.js',
+  './js/models/VolumeUtils.js',
   './js/models/WallCalculator.js',
   './js/models/SlabCalculator.js',
   './js/models/TruckCalculator.js',
@@ -17,7 +18,9 @@ const ASSETS = [
   './js/ui/Toast.js',
   './js/ui/CanvasRenderer.js',
   './js/ui/TableComponent.js',
+  './js/ui/SettingsModalHelper.js',
   './js/utils/EncodingDetector.js',
+  './js/utils/CsvUtils.js',
   './js/controllers/WallController.js',
   './js/controllers/SlabController.js',
   './js/controllers/CsvController.js',
@@ -43,7 +46,13 @@ self.addEventListener('install', (event) => {
       );
     })
   );
-  self.skipWaiting();
+});
+
+// アプリ側の「更新」ボタン押下時に待機中の新Service Workerを即時有効化
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // 有効化時に古いキャッシュを即座に削除
@@ -92,22 +101,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 外部リソース（フォント等）はキャッシュ優先＋動的キャッシュ
+  // 外部リソース（フォント等）はキャッシュ優先＋動的キャッシュ（オフライン失敗時は安全に空応答）
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
-      return fetch(event.request).then((response) => {
-        if (!response || response.status !== 200) {
+      return fetch(event.request)
+        .then((response) => {
+          if (!response || response.status !== 200) {
+            return response;
+          }
+          const responseToCache = response.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
+          });
           return response;
-        }
-        const responseToCache = response.clone();
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, responseToCache);
-        });
-        return response;
-      });
+        })
+        .catch(() => new Response('', { status: 504, statusText: 'Offline' }));
     })
   );
 });

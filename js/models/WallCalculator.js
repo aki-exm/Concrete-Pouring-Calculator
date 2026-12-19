@@ -1,3 +1,5 @@
+import { toNonNegativeNumber, applyLossAndPump } from './VolumeUtils.js';
+
 /**
  * 竪壁（台形断面）体積計算モデル
  * 画面DOMに依存せず、純粋な数学計算を行うクラス
@@ -36,14 +38,12 @@ export class WallCalculator {
     haunchLength = 0,
     haunchCount = 0,
     slabHaunchEnabled = false,
-    slabHaunchSize = 0,
-    slabHaunchHeight = 0,
-    slabHaunchWidth = 0
+    slabHaunchSize = 0
   }) {
-    const h = Math.max(0, Number(height) || 0);
-    const l = Math.max(0, Number(length) || 0);
-    const topW = Math.max(0, Number(w1) || 0);
-    const botW = Math.max(0, Number(w2) || 0);
+    const h = toNonNegativeNumber(height);
+    const l = toNonNegativeNumber(length);
+    const topW = toNonNegativeNumber(w1);
+    const botW = toNonNegativeNumber(w2);
 
     // 台形断面面積: (上幅 + 下幅) / 2 * 高さ
     const area = ((topW + botW) / 2) * h;
@@ -52,9 +52,9 @@ export class WallCalculator {
     // 1. 縦ハンチ体積（角部柱状）: V = 0.5 * (入隅からの長さ)^2 * (高さ) * n箇所
     let volVertHaunch = 0;
     if (haunchEnabled) {
-      const hHeight = Math.max(0, Number(haunchHeight) || 0);
-      const hLen = Math.max(0, Number(haunchLength) || 0);
-      const hCount = Math.max(0, Number(haunchCount) || 0);
+      const hHeight = toNonNegativeNumber(haunchHeight);
+      const hLen = toNonNegativeNumber(haunchLength);
+      const hCount = toNonNegativeNumber(haunchCount);
       volVertHaunch = 0.5 * (hLen * hLen) * hHeight * hCount;
     }
 
@@ -62,7 +62,7 @@ export class WallCalculator {
     // V = 0.5 * (ハンチサイズ)^2 * (延長 L)
     let volSlabHaunch = 0;
     if (slabHaunchEnabled) {
-      const shSize = Math.max(0, Number(slabHaunchSize || slabHaunchHeight || slabHaunchWidth) || 0);
+      const shSize = toNonNegativeNumber(slabHaunchSize);
       volSlabHaunch = 0.5 * (shSize * shSize) * l;
     }
 
@@ -72,15 +72,13 @@ export class WallCalculator {
     // 設計体積 = 本体体積 + ハンチ合計体積
     const volNet = volBase + volHaunch;
 
-    // ロス込体積
-    const lossRate = lossEnabled ? Math.max(0, Number(loss) || 0) : 0;
-    const volLoss = volNet * (1 + lossRate / 100);
-
-    // ポンプ打ち加算量
-    const pumpAdd = pumpEnabled ? Math.max(0, Number(pumpVolume) || 0) : 0;
-
-    // 最終必要体積
-    const volGross = volLoss + pumpAdd;
+    // ロス率・ポンプ打ち加算
+    const { volLoss, pumpAdd, volGross } = applyLossAndPump(volNet, {
+      lossEnabled,
+      loss,
+      pumpEnabled,
+      pumpVolume
+    });
 
     return {
       area,

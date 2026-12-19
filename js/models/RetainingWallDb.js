@@ -1,3 +1,5 @@
+import { parseCsvLine, escapeCsvField } from '../utils/CsvUtils.js';
+
 /**
  * 擁壁データベース管理モデル
  * 擁壁データ（規格・寸法）の検索、追加、削除、CSV入出力処理を担うクラス
@@ -32,7 +34,7 @@ export class RetainingWallDb {
    * @param {Array} list
    */
   setItems(list) {
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list)) {
       this.items = [...list];
     } else {
       this.items = [...this.defaultData];
@@ -58,7 +60,7 @@ export class RetainingWallDb {
     if (typeof crypto !== 'undefined' && crypto.randomUUID) {
       return crypto.randomUUID();
     }
-    return `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+    return `${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
   }
 
   /**
@@ -111,7 +113,7 @@ export class RetainingWallDb {
     lines.forEach((line, idx) => {
       const trimmed = line.trim();
       if (!trimmed) return;
-      const cols = trimmed.split(',').map(c => c.trim().replace(/^"(.*)"$/, '$1'));
+      const cols = parseCsvLine(trimmed, { delimiters: [','], preserveEmpty: true });
       if (cols.length >= 6) {
         const totalH = parseFloat(cols[1]);
         const stemH = parseFloat(cols[2]);
@@ -144,7 +146,7 @@ export class RetainingWallDb {
   exportCsv() {
     let csvText = '規格名,総高さ(m),底板上からの高さ(m),上幅(m),下幅(m),底板厚(m)\n';
     this.items.forEach(item => {
-      csvText += `"${item.name}",${item.totalH.toFixed(2)},${item.stemH.toFixed(2)},${item.w1.toFixed(2)},${item.w2.toFixed(2)},${item.slabT.toFixed(2)}\n`;
+      csvText += `${escapeCsvField(item.name)},${item.totalH.toFixed(2)},${item.stemH.toFixed(2)},${item.w1.toFixed(2)},${item.w2.toFixed(2)},${item.slabT.toFixed(2)}\n`;
     });
     return csvText;
   }

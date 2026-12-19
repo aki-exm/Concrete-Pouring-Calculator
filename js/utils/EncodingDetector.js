@@ -21,7 +21,7 @@ export class EncodingDetector {
       // UTF-8 デコード例外時は Shift-JIS フォールバック処理へ
     }
 
-    // 2. UTF-8で例外が出ない場合でも、Shift-JIS特有のバイト列（CP932/Shift-JISの漢字・カタカナ領域）が含まれているか走査
+    // 2. UTF-8 厳密デコード失敗時、Shift-JIS特有のバイト列（CP932/Shift-JISの漢字・カタカナ領域）が含まれているか走査
     if (EncodingDetector.isProbablyShiftJis(uint8Array)) {
       try {
         const sjisDecoder = new TextDecoder('shift-jis');

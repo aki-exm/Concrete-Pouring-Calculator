@@ -1,5 +1,5 @@
 /* ==========================================================================
-   コンクリート打設量計算支援アプリ スタイルシート (ズーム機能拡張版)
+   コンクリート打設量計算支援アプリ スタイルシート
    ========================================================================== */
 
 /* 変数定義（デザインシステム） */
@@ -43,6 +43,14 @@
   margin: 0;
   padding: 0;
   -webkit-tap-highlight-color: transparent;
+}
+
+.hidden:not(.toast) {
+  display: none;
+}
+
+.mt-md {
+  margin-top: 16px;
 }
 
 body {
@@ -213,6 +221,28 @@ body {
   border-bottom: 1px solid var(--border-color);
 }
 
+.card-header-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.card-header-with-action .card-title {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.card-header-with-action .section-subtitle {
+  margin: 0;
+}
+
+.card-header-with-action .btn {
+  flex: 0 0 auto;
+}
+
 .section-subtitle {
   font-size: 0.9rem;
   font-weight: 700;
@@ -240,10 +270,6 @@ body {
   margin-bottom: 16px;
 }
 
-.input-grid.hidden {
-  display: none;
-}
-
 .input-group {
   display: flex;
   flex-direction: column;
@@ -258,6 +284,12 @@ body {
   font-size: 0.8rem;
   font-weight: 500;
   color: var(--text-secondary);
+}
+
+.input-sublabel {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .input-group input,
@@ -380,10 +412,6 @@ body {
   background: rgba(59, 130, 246, 0.15);
 }
 
-.btn-outline.hidden {
-  display: none;
-}
-
 .btn-sm {
   padding: 8px 12px;
   font-size: 0.8rem;
@@ -416,16 +444,6 @@ body {
   background: var(--primary-color);
 }
 
-.btn-text {
-  background: none;
-  border: none;
-  color: var(--primary-color);
-  font-size: 0.85rem;
-  font-weight: 500;
-  text-decoration: underline;
-  cursor: pointer;
-}
-
 .btn-text-sm {
   background: none;
   border: none;
@@ -447,10 +465,6 @@ body {
 
 .margin-top-xs {
   margin-top: 8px;
-}
-
-.db-selected-box.hidden {
-  display: none;
 }
 
 .db-table-wrapper {
@@ -557,21 +571,12 @@ body {
   white-space: nowrap;
 }
 
-.sample-csv-action {
-  text-align: center;
-  margin-top: 12px;
-}
-
 /* CSVコンテンツ表示 */
 .csv-content-container {
   margin-top: 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-
-.csv-content-container.hidden {
-  display: none;
 }
 
 .mode-switch-container {
@@ -756,6 +761,19 @@ body {
   pointer-events: none;
 }
 
+.toast-message {
+  margin-right: 8px;
+}
+
+.toast-action-btn {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: #ffffff;
+  border-color: #ffffff;
+  cursor: pointer;
+}
+
 /* フッター */
 .app-footer {
   text-align: center;
@@ -847,7 +865,7 @@ body {
   font-size: 1.1rem;
   font-weight: 700;
   margin: 0;
-  color: var(--text-main);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -865,7 +883,7 @@ body {
 }
 
 .modal-close-btn:hover {
-  color: var(--text-main);
+  color: var(--text-primary);
   background-color: rgba(255, 255, 255, 0.1);
 }
 
@@ -903,7 +921,7 @@ body {
 .setting-label {
   font-size: 0.95rem;
   font-weight: 600;
-  color: var(--text-main);
+  color: var(--text-primary);
 }
 
 .setting-inputs {
@@ -911,10 +929,6 @@ body {
   padding-top: 10px;
   border-top: 1px dashed rgba(255, 255, 255, 0.1);
   transition: all 0.2s ease;
-}
-
-.setting-inputs.hidden {
-  display: none;
 }
 
 /* モダン トグルスイッチ */

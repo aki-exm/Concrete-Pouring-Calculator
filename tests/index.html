@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>計算モデル 自動検証テスト</title>
+  <style>
+    body { font-family: sans-serif; background: #0f172a; color: #f8fafc; padding: 16px; max-width: 640px; margin: 0 auto; }
+    h1 { font-size: 1.15rem; margin-bottom: 12px; }
+    .summary { padding: 12px; border-radius: 8px; font-weight: 700; margin-bottom: 16px; }
+    .summary.ok { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #6ee7b7; }
+    .summary.ng { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #fca5a5; }
+    ul { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+    li { padding: 10px 12px; border-radius: 8px; background: #1e293b; border-left: 4px solid #64748b; font-size: 0.9rem; }
+    li.ok { border-left-color: #10b981; }
+    li.ng { border-left-color: #ef4444; }
+    .err { display: block; color: #fca5a5; font-size: 0.8rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+  <h1>計算モデル 自動検証テスト</h1>
+  <div id="summary" class="summary">実行中...</div>
+  <ul id="results"></ul>
+
+  <script type="module">
+    import { runAllTests } from './models.test.mjs';
+
+    const summaryEl = document.getElementById('summary');
+    const resultsEl = document.getElementById('results');
+
+    const { passed, failed, total, results } = runAllTests();
+    summaryEl.textContent = failed === 0
+      ? `✅ 全 ${total} 件のテストに合格しました`
+      : `❌ ${failed} 件失敗 / 全 ${total} 件（合格 ${passed} 件）`;
+    summaryEl.className = `summary ${failed === 0 ? 'ok' : 'ng'}`;
+
+    results.forEach(r => {
+      const li = document.createElement('li');
+      li.className = r.ok ? 'ok' : 'ng';
+      li.textContent = `${r.ok ? '✅' : '❌'} ${r.name}`;
+      if (!r.ok) {
+        const span = document.createElement('span');
+        span.className = 'err';
+        span.textContent = r.error;
+        li.appendChild(span);
+      }
+      resultsEl.appendChild(li);
+    });
+  </script>
+</body>
+</html>

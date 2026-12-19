@@ -38,17 +38,11 @@ export class Toast {
 
     const span = document.createElement('span');
     span.textContent = message;
-    span.style.marginRight = '8px';
+    span.className = 'toast-message';
 
     const btn = document.createElement('button');
     btn.textContent = actionLabel;
-    btn.className = 'btn btn-outline btn-sm';
-    btn.style.marginLeft = '8px';
-    btn.style.padding = '2px 8px';
-    btn.style.fontSize = '12px';
-    btn.style.color = '#ffffff';
-    btn.style.borderColor = '#ffffff';
-    btn.style.cursor = 'pointer';
+    btn.className = 'btn btn-outline btn-sm toast-action-btn';
 
     btn.addEventListener('click', (e) => {
       e.stopPropagation();

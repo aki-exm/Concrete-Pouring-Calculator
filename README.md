@@ -36,16 +36,19 @@ L型擁壁 H2000,2.00,1.75,0.20,0.30,0.25
 ## 特長
 - **オフライン完全対応 (PWA)**: 外部通信非依存のキャッシュ構造で電波の届かない現場でも100%利用可能。新バージョン更新時には自動通知を表示
 - **データの自動保存 & Undo復元**: 前回の入力値や擁壁データベースをブラウザに自動保存。誤って全リセットした場合も1タップで即座に復元可能
-- **プロ仕様のモジュール・コントローラー設計 (v5.0.0)**: タブごとに独立したUIコントローラー（`js/controllers/`）と純粋計算モデル（`js/models/`）で設計されており、保守性と拡張性が極めて高いアーキテクチャ
+- **プロ仕様のモジュール・コントローラー設計 (v5.2.0)**: タブごとに独立したUIコントローラー（`js/controllers/`）と純粋計算モデル（`js/models/`）で設計されており、保守性と拡張性が極めて高いアーキテクチャ
 
 ## ディレクトリ構成
 ```text
 .
-├── index.html                  # アプリUI画面 (v5.0.0)
+├── index.html                  # アプリUI画面 (v5.2.0)
 ├── style.css                   # デザインスタイルシート
 ├── sw.js                       # PWA Service Worker (オフライン対応 & 更新通知)
 ├── CHANGELOG.md                # 変更履歴
 ├── README.md                   # 本ドキュメント
+├── tests/                      # 計算モデル自動検証テスト (Node.js / ブラウザ対応)
+│    ├── index.html             # ブラウザ実行用テストランナー
+│    └── models.test.mjs        # 各計算モデルのユニットテスト
 └── js/                         # アプリケーションロジック (ES Modules)
      ├── main.js                # 全体統括エントリーポイント
      ├── controllers/           # タブ別UIコントローラー
@@ -55,18 +58,21 @@ L型擁壁 H2000,2.00,1.75,0.20,0.30,0.25
      │    ├── WallDbController.js # 擁壁DBタブ統括
      │    └── TruckControllerUI.js# 生コン車タブ統括
      ├── models/                # 純粋ドメイン計算モデル (DOM非依存)
+     │    ├── VolumeUtils.js     # ロス率・ポンプ加算の共通計算ユーティリティ
      │    ├── WallCalculator.js  # 竪壁体積計算
      │    ├── SlabCalculator.js  # 底板体積計算
-     │    ├── TruckCalculator.js # 生コン車計算・打設高さ逆算・最適ミックス
+     │    ├── TruckCalculator.js # 生コン車計算・打設高さ逆算
      │    ├── CoordinateParser.js# 座標CSV解析・距離・多角形面積計算
      │    └── RetainingWallDb.js # 擁壁データベースモデル
      ├── storage/               # 永続化管理
      │    └── StorageManager.js # LocalStorage保存＆過去バージョン自動移行
      ├── utils/                 # 共通ユーティリティ
-     │    └── EncodingDetector.js# Shift-JIS / UTF-8 自動判定デコーダー
+     │    ├── EncodingDetector.js# Shift-JIS / UTF-8 自動判定デコーダー
+     │    └── CsvUtils.js       # 引用符対応CSV分割・エスケープユーティリティ
      └── ui/                    # UI描画コンポーネント
           ├── CanvasRenderer.js # 2D Canvas図面描画＆パン・ズーム
           ├── TableComponent.js # 高速＆セキュアテーブル描画
+          ├── SettingsModalHelper.js # 設定モーダル・トグル表示の共通ヘルパー
           └── Toast.js          # 通知ヘルパー
 ```
 

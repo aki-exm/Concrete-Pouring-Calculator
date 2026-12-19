@@ -1,4 +1,11 @@
 import { SlabCalculator } from '../models/SlabCalculator.js';
+import {
+  bindModalEvents,
+  bindToggleVisibility,
+  syncToggleVisibility,
+  updateAdditionRow,
+  formatGrossLabel
+} from '../ui/SettingsModalHelper.js';
 
 /**
  * 底板（そこいた）計算タブコントローラー
@@ -53,31 +60,18 @@ export class SlabController {
   }
 
   initEvents() {
-    if (this.slabSettingsBtn) {
-      this.slabSettingsBtn.addEventListener('click', () => this.openModal());
-    }
-    if (this.slabModalCloseBtn) {
-      this.slabModalCloseBtn.addEventListener('click', () => this.closeModal());
-    }
-    if (this.slabModalSaveBtn) {
-      this.slabModalSaveBtn.addEventListener('click', () => {
-        this.closeModal();
+    bindModalEvents({
+      modalEl: this.slabSettingsModal,
+      openBtn: this.slabSettingsBtn,
+      closeBtn: this.slabModalCloseBtn,
+      saveBtn: this.slabModalSaveBtn,
+      onSave: () => {
         if (this.toast) this.toast.show('底板の設定を保存・反映しました ⚙️');
-      });
-    }
+      }
+    });
 
-    if (this.slabLossToggle) {
-      this.slabLossToggle.addEventListener('change', () => {
-        if (this.slabLossInputs) this.slabLossInputs.classList.toggle('hidden', !this.slabLossToggle.checked);
-        this.calculate();
-      });
-    }
-    if (this.slabPumpToggle) {
-      this.slabPumpToggle.addEventListener('change', () => {
-        if (this.slabPumpInputs) this.slabPumpInputs.classList.toggle('hidden', !this.slabPumpToggle.checked);
-        this.calculate();
-      });
-    }
+    bindToggleVisibility(this.slabLossToggle, this.slabLossInputs, () => this.calculate());
+    bindToggleVisibility(this.slabPumpToggle, this.slabPumpInputs, () => this.calculate());
 
     if (this.slabModeDimBtn) {
       this.slabModeDimBtn.addEventListener('click', () => this.setMode('dim'));
@@ -108,12 +102,34 @@ export class SlabController {
     }
   }
 
-  openModal() {
-    if (this.slabSettingsModal) this.slabSettingsModal.classList.remove('hidden');
+  /**
+   * 寸法モードへ切り替えて延長を反映する
+   * @param {number} lengthVal
+   */
+  applyLength(lengthVal) {
+    this.setMode('dim');
+    if (this.slabL) this.slabL.value = Number(lengthVal).toFixed(3);
+    this.calculate();
   }
 
-  closeModal() {
-    if (this.slabSettingsModal) this.slabSettingsModal.classList.add('hidden');
+  /**
+   * 面積モードへ切り替えて面積を反映する
+   * @param {number} areaVal
+   */
+  applyArea(areaVal) {
+    this.setMode('area');
+    if (this.slabArea) this.slabArea.value = Number(areaVal).toFixed(3);
+    this.calculate();
+  }
+
+  /**
+   * 寸法モードへ切り替えて擁壁DBの底板厚を反映する
+   * @param {number} slabT
+   */
+  applyDbThickness(slabT) {
+    this.setMode('dim');
+    if (this.slabT) this.slabT.value = slabT > 0 ? slabT.toFixed(2) : '';
+    this.calculate();
   }
 
   setMode(mode) {
@@ -138,15 +154,18 @@ export class SlabController {
   calculate() {
     if (!this.slabW) return;
 
+    const lossEnabled = this.slabLossToggle ? this.slabLossToggle.checked : true;
+    const pumpEnabled = this.slabPumpToggle ? this.slabPumpToggle.checked : false;
+
     this.currentResult = SlabCalculator.calculate({
       mode: this.slabMode,
       width: this.slabW.value,
       length: this.slabL.value,
       thickness: this.slabMode === 'dim' ? (this.slabT ? this.slabT.value : 0) : (this.slabT2 ? this.slabT2.value : 0),
       area: this.slabArea ? this.slabArea.value : 0,
-      lossEnabled: this.slabLossToggle ? this.slabLossToggle.checked : true,
+      lossEnabled,
       loss: this.slabLossVal ? this.slabLossVal.value : 5.0,
-      pumpEnabled: this.slabPumpToggle ? this.slabPumpToggle.checked : false,
+      pumpEnabled,
       pumpVolume: this.slabPumpVal ? this.slabPumpVal.value : 0.3
     });
 
@@ -154,17 +173,18 @@ export class SlabController {
       this.slabVolNetRes.textContent = `${this.currentResult.volNet.toFixed(2)} m³`;
     }
 
-    if (this.slabPumpToggle && this.slabPumpToggle.checked && this.currentResult.pumpAdd > 0) {
-      if (this.slabPumpRow) this.slabPumpRow.classList.remove('hidden');
-      if (this.slabPumpAddRes) this.slabPumpAddRes.textContent = `+${this.currentResult.pumpAdd.toFixed(2)} m³`;
-    } else {
-      if (this.slabPumpRow) this.slabPumpRow.classList.add('hidden');
-    }
+    updateAdditionRow(this.slabPumpRow, this.slabPumpAddRes, pumpEnabled, this.currentResult.pumpAdd);
 
-    const lossText = (this.slabLossToggle && this.slabLossToggle.checked) ? `ロス${this.slabLossVal.value}%込` : 'ロス無';
-    const pumpText = (this.slabPumpToggle && this.slabPumpToggle.checked) ? '・ポンプ込' : '';
-    if (this.slabGrossLabel) this.slabGrossLabel.textContent = `必要体積 (${lossText}${pumpText}):`;
-    if (this.slabVolGrossRes) this.slabVolGrossRes.textContent = `${this.currentResult.volGross.toFixed(2)} m³`;
+    if (this.slabGrossLabel) {
+      this.slabGrossLabel.textContent = formatGrossLabel(
+        lossEnabled,
+        this.slabLossVal ? this.slabLossVal.value : 5.0,
+        pumpEnabled
+      );
+    }
+    if (this.slabVolGrossRes) {
+      this.slabVolGrossRes.textContent = `${this.currentResult.volGross.toFixed(2)} m³`;
+    }
 
     if (typeof this.onStateChange === 'function') {
       this.onStateChange();
@@ -204,15 +224,13 @@ export class SlabController {
     if (state.slabArea !== undefined && this.slabArea) this.slabArea.value = state.slabArea;
     if (state.slabT2 !== undefined && this.slabT2) this.slabT2.value = state.slabT2;
 
-    if (state.slabLossEnabled !== undefined && this.slabLossToggle) {
-      this.slabLossToggle.checked = Boolean(state.slabLossEnabled);
-      if (this.slabLossInputs) this.slabLossInputs.classList.toggle('hidden', !this.slabLossToggle.checked);
+    if (state.slabLossEnabled !== undefined) {
+      syncToggleVisibility(this.slabLossToggle, this.slabLossInputs, state.slabLossEnabled);
     }
     if (state.slabLossVal !== undefined && this.slabLossVal) this.slabLossVal.value = state.slabLossVal;
 
-    if (state.slabPumpEnabled !== undefined && this.slabPumpToggle) {
-      this.slabPumpToggle.checked = Boolean(state.slabPumpEnabled);
-      if (this.slabPumpInputs) this.slabPumpInputs.classList.toggle('hidden', !this.slabPumpToggle.checked);
+    if (state.slabPumpEnabled !== undefined) {
+      syncToggleVisibility(this.slabPumpToggle, this.slabPumpInputs, state.slabPumpEnabled);
     }
     if (state.slabPumpVal !== undefined && this.slabPumpVal) this.slabPumpVal.value = state.slabPumpVal;
 

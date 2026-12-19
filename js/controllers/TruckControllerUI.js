@@ -1,12 +1,14 @@
 import { TruckCalculator } from '../models/TruckCalculator.js';
+import { bindModalEvents } from '../ui/SettingsModalHelper.js';
 
 /**
  * 生コン車計算タブUIコントローラー
  */
 export class TruckControllerUI {
-  constructor({ toast, onStateChange }) {
+  constructor({ toast, onStateChange, onImportFromWall }) {
     this.toast = toast;
     this.onStateChange = onStateChange;
+    this.onImportFromWall = onImportFromWall;
 
     // ハンチ等の連動用パラメータ保持
     this.haunchParams = {
@@ -58,44 +60,41 @@ export class TruckControllerUI {
   }
 
   initEvents() {
-    if (this.truckSettingsBtn && this.truckSettingsModal) {
-      this.truckSettingsBtn.addEventListener('click', () => {
+    bindModalEvents({
+      modalEl: this.truckSettingsModal,
+      openBtn: this.truckSettingsBtn,
+      closeBtn: this.truckModalCloseBtn,
+      saveBtn: this.truckModalSaveBtn,
+      onOpen: () => {
         if (this.modalTruckLargeCap && this.truckLargeCap) this.modalTruckLargeCap.value = this.truckLargeCap.value;
         if (this.modalTruckSmallCap && this.truckSmallCap) this.modalTruckSmallCap.value = this.truckSmallCap.value;
-        this.truckSettingsModal.classList.remove('hidden');
-      });
-
-      if (this.truckModalCloseBtn) {
-        this.truckModalCloseBtn.addEventListener('click', () => {
-          this.truckSettingsModal.classList.add('hidden');
-        });
+      },
+      onSave: () => {
+        if (this.modalTruckLargeCap && this.truckLargeCap) this.truckLargeCap.value = this.modalTruckLargeCap.value;
+        if (this.modalTruckSmallCap && this.truckSmallCap) this.truckSmallCap.value = this.modalTruckSmallCap.value;
+        this.updateLabels();
+        this.calculate();
+        if (this.toast) this.toast.show('生コン車の車両容量設定を更新しました 🚚');
       }
+    });
 
-      this.truckSettingsModal.addEventListener('click', (e) => {
-        if (e.target === this.truckSettingsModal) this.truckSettingsModal.classList.add('hidden');
+    document.querySelectorAll('.truck-preset-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const target = e.currentTarget.dataset.target;
+        const val = e.currentTarget.dataset.val;
+        if (target === 'large' && this.modalTruckLargeCap) {
+          this.modalTruckLargeCap.value = val;
+        } else if (target === 'small' && this.modalTruckSmallCap) {
+          this.modalTruckSmallCap.value = val;
+        }
       });
+    });
 
-      if (this.truckModalSaveBtn) {
-        this.truckModalSaveBtn.addEventListener('click', () => {
-          if (this.modalTruckLargeCap && this.truckLargeCap) this.truckLargeCap.value = this.modalTruckLargeCap.value;
-          if (this.modalTruckSmallCap && this.truckSmallCap) this.truckSmallCap.value = this.modalTruckSmallCap.value;
-          this.truckSettingsModal.classList.add('hidden');
-          this.updateLabels();
-          this.calculate();
-          if (this.toast) this.toast.show('生コン車の車両容量設定を更新しました 🚚');
-        });
-      }
-
-      document.querySelectorAll('.truck-preset-btn').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          const target = e.currentTarget.dataset.target;
-          const val = e.currentTarget.dataset.val;
-          if (target === 'large' && this.modalTruckLargeCap) {
-            this.modalTruckLargeCap.value = val;
-          } else if (target === 'small' && this.modalTruckSmallCap) {
-            this.modalTruckSmallCap.value = val;
-          }
-        });
+    if (this.truckImportWallBtn) {
+      this.truckImportWallBtn.addEventListener('click', () => {
+        if (typeof this.onImportFromWall === 'function') {
+          this.onImportFromWall();
+        }
       });
     }
 
@@ -122,6 +121,17 @@ export class TruckControllerUI {
     if (this.truckSmallLabel) this.truckSmallLabel.textContent = `小型車 (${sCap}m³) のみ:`;
     if (this.truckOptLarge) this.truckOptLarge.textContent = `大型 (${lCap}m³)`;
     if (this.truckOptSmall) this.truckOptSmall.textContent = `小型 (${sCap}m³)`;
+  }
+
+  /**
+   * 必要コンクリート量（m³）を外部タブから設定する
+   * @param {number} targetVol
+   */
+  setTargetVolume(targetVol) {
+    if (targetVol > 0 && this.truckTargetVol) {
+      this.truckTargetVol.value = Number(targetVol).toFixed(2);
+      this.calculate();
+    }
   }
 
   setImportedWallData(data) {
@@ -203,7 +213,7 @@ export class TruckControllerUI {
     }
   }
 
-  clear() {
+  clear({ silent = false } = {}) {
     if (this.truckTargetVol) this.truckTargetVol.value = '';
     if (this.truckCountN) this.truckCountN.value = '1';
     if (this.truckWallH) this.truckWallH.value = '';
@@ -219,7 +229,7 @@ export class TruckControllerUI {
       slabHaunchSize: 0
     };
     this.calculate();
-    if (this.toast) this.toast.show('生コン車の入力値をクリアしました 🧹');
+    if (!silent && this.toast) this.toast.show('生コン車の入力値をクリアしました 🧹');
   }
 
   getState() {
@@ -232,7 +242,13 @@ export class TruckControllerUI {
       truckWallH: this.truckWallH ? this.truckWallH.value : '',
       truckWallL: this.truckWallL ? this.truckWallL.value : '',
       truckWallW1: this.truckWallW1 ? this.truckWallW1.value : '',
-      truckWallW2: this.truckWallW2 ? this.truckWallW2.value : ''
+      truckWallW2: this.truckWallW2 ? this.truckWallW2.value : '',
+      truckHaunchEnabled: this.haunchParams.haunchEnabled,
+      truckHaunchH: this.haunchParams.haunchHeight,
+      truckHaunchL: this.haunchParams.haunchLength,
+      truckHaunchN: this.haunchParams.haunchCount,
+      truckSlabHaunchEnabled: this.haunchParams.slabHaunchEnabled,
+      truckSlabHaunchSize: this.haunchParams.slabHaunchSize
     };
   }
 
@@ -240,7 +256,7 @@ export class TruckControllerUI {
     if (!state) return;
     if (state.truckLargeCap && this.truckLargeCap) this.truckLargeCap.value = state.truckLargeCap;
     if (state.truckSmallCap && this.truckSmallCap) this.truckSmallCap.value = state.truckSmallCap;
-    if (state.truckTargetVol && this.truckTargetVol) this.truckTargetVol.value = state.truckTargetVol;
+    if (state.truckTargetVol !== undefined && this.truckTargetVol) this.truckTargetVol.value = state.truckTargetVol;
     if (state.truckCountN && this.truckCountN) this.truckCountN.value = state.truckCountN;
     if (state.truckTypeSelect && this.truckTypeSelect) this.truckTypeSelect.value = state.truckTypeSelect;
 
@@ -248,6 +264,17 @@ export class TruckControllerUI {
     if (state.truckWallL !== undefined && this.truckWallL) this.truckWallL.value = state.truckWallL;
     if (state.truckWallW1 !== undefined && this.truckWallW1) this.truckWallW1.value = state.truckWallW1;
     if (state.truckWallW2 !== undefined && this.truckWallW2) this.truckWallW2.value = state.truckWallW2;
+
+    if (state.truckHaunchEnabled !== undefined || state.truckSlabHaunchEnabled !== undefined) {
+      this.haunchParams = {
+        haunchEnabled: Boolean(state.truckHaunchEnabled),
+        haunchHeight: Number(state.truckHaunchH) || 0,
+        haunchLength: Number(state.truckHaunchL) || 0,
+        haunchCount: Number(state.truckHaunchN) || 0,
+        slabHaunchEnabled: Boolean(state.truckSlabHaunchEnabled),
+        slabHaunchSize: Number(state.truckSlabHaunchSize) || 0
+      };
+    }
 
     this.calculate();
   }

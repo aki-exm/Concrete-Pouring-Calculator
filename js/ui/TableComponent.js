@@ -18,11 +18,12 @@ export class TableComponent {
     tbody.innerHTML = '';
 
     const fragment = document.createDocumentFragment();
+    const selectedSet = new Set(selectedIndices);
 
     points.forEach((pt, idx) => {
       const tr = document.createElement('tr');
       tr.dataset.idx = idx;
-      const isSelected = selectedIndices.includes(idx);
+      const isSelected = selectedSet.has(idx);
       if (isSelected) tr.classList.add('selected');
 
       // チェックボックス

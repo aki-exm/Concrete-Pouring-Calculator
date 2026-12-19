@@ -1,40 +1,18 @@
+import { parseCsvLine } from '../utils/CsvUtils.js';
+
 /**
  * 座標データ解析＆幾何計算モデル
  * CSV/TXT文字列のパース、総延長・多角形面積計算、時計回り自動並び替えを行うクラス
  */
 export class CoordinateParser {
   /**
-   * テキストデータから座標点配列を取得する
-   * 1列目を点名、2列目をX座標、3列目をY座標として厳密に読み込む（見出し行は自動判定してスキップ）
-   * @param {string} text - ファイル内容のテキスト
-   * @returns {Array<{name: string, x: number, y: number}>}
-   */
-  /**
    * 引用符（""）囲みや各種区切り文字に対応したCSV行分割処理
    * @param {string} line
    * @returns {Array<string>}
    */
   static splitCsvLine(line) {
-    const result = [];
-    let current = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        inQuotes = !inQuotes;
-      } else if (!inQuotes && (char === ',' || char === '\t' || char === ';')) {
-        result.push(current.trim().replace(/^"(.*)"$/, '$1'));
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    if (current.length > 0 || result.length > 0) {
-      result.push(current.trim().replace(/^"(.*)"$/, '$1'));
-    }
-
-    const filtered = result.filter(c => c !== '');
-    if (filtered.length < 3 && !inQuotes) {
+    const filtered = parseCsvLine(line, { delimiters: [',', '\t', ';'], preserveEmpty: false });
+    if (filtered.length < 3 && !line.includes('"')) {
       return line.split(/\s+/).map(c => c.trim().replace(/^"(.*)"$/, '$1')).filter(c => c !== '');
     }
 
