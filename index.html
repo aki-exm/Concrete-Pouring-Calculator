@@ -188,8 +188,9 @@
           <label for="csv-file-input" class="csv-upload-area" id="csv-drop-zone">
             <input type="file" id="csv-file-input" accept=".csv, .txt, text/csv, text/plain, text/x-csv, application/vnd.ms-excel, text/comma-separated-values" class="file-input-hidden">
             <span class="upload-icon">📁</span>
-            <span class="upload-text">CSVファイルを移動またはタップして選択</span>
+            <span class="upload-text" id="csv-upload-text">CSVファイルを移動またはタップして選択</span>
             <span class="upload-hint">1列目:点名 / 2列目:X座標 / 3列目:Y座標（カンマ/タブ/スペース区切り）</span>
+            <span class="upload-reload-badge">別のCSVを読込</span>
           </label>
 
           <div id="csv-content-container" class="csv-content-container hidden">
@@ -618,7 +619,7 @@
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.0.3</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.1.0</span></p>
     </footer>
 
     <div id="toast" class="toast hidden"></div>

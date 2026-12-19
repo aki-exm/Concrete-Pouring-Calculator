@@ -26,6 +26,7 @@ export class CsvController {
   initElements() {
     this.csvFileInput = document.getElementById('csv-file-input');
     this.csvDropZone = document.getElementById('csv-drop-zone');
+    this.csvUploadText = document.getElementById('csv-upload-text');
     this.csvContentContainer = document.getElementById('csv-content-container');
     this.csvPointsTbody = document.getElementById('csv-points-tbody');
 
@@ -140,7 +141,11 @@ export class CsvController {
     if (this.csvFileInput) {
       this.csvFileInput.addEventListener('change', (e) => {
         const file = e.target.files[0];
-        if (file) this.parseFile(file);
+        if (file) {
+          this.parseFile(file);
+          // 同じCSVファイルを再選択できるように入力値をリセット
+          e.target.value = '';
+        }
       });
     }
 
@@ -194,6 +199,7 @@ export class CsvController {
             this.renderTable();
             this.updateCalculation();
             if (this.csvContentContainer) this.csvContentContainer.classList.add('hidden');
+            this.setUploadCompact(false);
             if (this.toast) this.toast.show('すべての座標点を削除しました 🗑️');
           } else {
             this.renderTable();
@@ -236,6 +242,20 @@ export class CsvController {
   }
 
   /**
+   * CSV読み込み枠のコンパクト表示を切り替える
+   */
+  setUploadCompact(isCompact, fileName = '') {
+    if (this.csvDropZone) {
+      this.csvDropZone.classList.toggle('is-compact', isCompact);
+    }
+    if (this.csvUploadText) {
+      this.csvUploadText.textContent = isCompact
+        ? (fileName || '読み込み済みCSV')
+        : 'CSVファイルを移動またはタップして選択';
+    }
+  }
+
+  /**
    * CSVファイルをバイナリ読み込みして Shift-JIS / UTF-8 を自動判定デコード
    */
   parseFile(file) {
@@ -243,25 +263,29 @@ export class CsvController {
     reader.onload = (e) => {
       // EncodingDetector による Shift-JIS / UTF-8 自動判別
       const decodedText = EncodingDetector.decode(e.target.result);
-      this.processText(decodedText);
-      if (this.toast) this.toast.show(`${file.name} を読み込みました (自動エンコード判別済)`);
+      const ok = this.processText(decodedText, file.name);
+      if (ok && this.toast) this.toast.show(`${file.name} を読み込みました (自動エンコード判別済)`);
     };
     reader.readAsArrayBuffer(file);
   }
 
-  processText(text) {
+  processText(text, fileName = '') {
     this.csvPoints = CoordinateParser.parseText(text);
     this.selectedPointIndices = [];
     this.canvasRenderer.resetView();
 
     if (this.csvPoints.length === 0) {
       alert('有効な座標データが見つかりませんでした。\n対応形式: カンマ/タブ/スペース区切りの点名・X・Yデータ');
-      return;
+      this.setUploadCompact(false);
+      if (this.csvContentContainer) this.csvContentContainer.classList.add('hidden');
+      return false;
     }
 
     if (this.csvContentContainer) this.csvContentContainer.classList.remove('hidden');
+    this.setUploadCompact(true, fileName);
     this.renderTable();
     this.updateCalculation();
+    return true;
   }
 
   renderTable(targetIdx = -1, source = '') {

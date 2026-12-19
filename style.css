@@ -508,6 +508,55 @@ body {
   color: var(--text-muted);
 }
 
+.upload-reload-badge {
+  display: none;
+}
+
+/* CSV読み込み後の1行コンパクト表示 */
+.csv-upload-area.is-compact {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-style: solid;
+  border-width: 1px;
+  text-align: left;
+}
+
+.csv-upload-area.is-compact .upload-icon {
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.csv-upload-area.is-compact .upload-text {
+  font-size: 0.8rem;
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.csv-upload-area.is-compact .upload-hint {
+  display: none;
+}
+
+.csv-upload-area.is-compact .upload-reload-badge {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--primary-color);
+  background-color: rgba(59, 130, 246, 0.14);
+  border: 1px solid rgba(59, 130, 246, 0.35);
+  border-radius: 6px;
+  padding: 4px 8px;
+  white-space: nowrap;
+}
+
 .sample-csv-action {
   text-align: center;
   margin-top: 12px;
