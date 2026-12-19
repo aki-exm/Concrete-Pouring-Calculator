@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pour-calc-v5.0.2';
+const CACHE_NAME = 'pour-calc-v5.0.2-1';
 const ASSETS = [
   './',
   './index.html',
