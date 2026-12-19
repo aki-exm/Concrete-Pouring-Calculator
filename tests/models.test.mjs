@@ -166,6 +166,69 @@ const tests = [
     }
   },
   {
+    name: 'TruckCalculator: ポンプのロス（1台目のみ差引・複数台・境界値）',
+    fn: () => {
+      // 1台目: 4.25 - 0.30 = 3.95 m³
+      const oneTruck = TruckCalculator.calculate({
+        largeCap: 4.25,
+        countN: 1,
+        truckType: 'large',
+        pumpEnabled: true,
+        pumpLoss: 0.3,
+        wallH: 2.0,
+        wallW1: 0.3,
+        wallW2: 0.5,
+        wallL: 10.0
+      });
+      assertClose(oneTruck.loadedVol, 4.25, 1e-9, '1台積み込み量');
+      assertClose(oneTruck.pumpLossVol, 0.3, 1e-9, '1台目ポンプのロス');
+      assertClose(oneTruck.supplyVol, 3.95, 1e-9, '1台実打設量');
+      const h1 = oneTruck.possibleHeight;
+      const checkVol1 = ((0.5 + (0.5 - 0.1 * h1)) / 2) * h1 * 10;
+      assertClose(checkVol1, 3.95, 1e-5, 'ポンプ差引後の逆算高さ検算');
+
+      // 2台目: 8.50 - 0.30 = 8.20 m³（2台目以降は差し引かない）
+      const twoTrucks = TruckCalculator.calculate({
+        largeCap: 4.25,
+        countN: 2,
+        truckType: 'large',
+        pumpEnabled: true,
+        pumpLoss: 0.3,
+        wallH: 2.0,
+        wallW1: 0.3,
+        wallW2: 0.5,
+        wallL: 10.0
+      });
+      assertClose(twoTrucks.loadedVol, 8.5, 1e-9, '2台積み込み量');
+      assertClose(twoTrucks.pumpLossVol, 0.3, 1e-9, '2台時もロスは1回分');
+      assertClose(twoTrucks.supplyVol, 8.2, 1e-9, '2台実打設量');
+      assertEqual(twoTrucks.isFull, true, '全高完了(8.0m³)');
+      assertClose(twoTrucks.remainderVol, 0.2, 1e-9, '余剰0.20m³');
+
+      // 境界値: 0台・ロス超過・負値
+      const zeroTruck = TruckCalculator.calculate({ countN: 0, pumpEnabled: true, pumpLoss: 0.3 });
+      assertEqual(zeroTruck.pumpLossVol, 0, '0台時はロス0');
+      assertEqual(zeroTruck.supplyVol, 0, '0台時は供給量0');
+
+      const overLoss = TruckCalculator.calculate({
+        smallCap: 1.75,
+        countN: 1,
+        truckType: 'small',
+        pumpEnabled: true,
+        pumpLoss: 2.0,
+        wallH: 2.0,
+        wallW1: 0.3,
+        wallW2: 0.5,
+        wallL: 10.0
+      });
+      assertEqual(overLoss.supplyVol, 0, 'ロス超過は0クランプ');
+      assertEqual(overLoss.possibleHeight, 0, 'ロス超過時の打設可能高さは0');
+
+      const negLoss = TruckCalculator.calculate({ countN: 1, largeCap: 4.25, pumpEnabled: true, pumpLoss: -0.5 });
+      assertClose(negLoss.supplyVol, 4.25, 1e-9, '負のロスは0クランプ');
+    }
+  },
+  {
     name: 'CoordinateParser: CSVパース・延長・面積・自己交差・凹多角形保持',
     fn: () => {
       const csv = [

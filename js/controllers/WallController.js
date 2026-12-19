@@ -144,6 +144,8 @@ export class WallController {
       wallL: this.wallL ? this.wallL.value : '',
       wallW1: this.wallW1 ? this.wallW1.value : '',
       wallW2: this.wallW2 ? this.wallW2.value : '',
+      pumpEnabled: this.wallPumpToggle ? this.wallPumpToggle.checked : false,
+      pumpVolume: this.wallPumpVal ? this.wallPumpVal.value : '0.30',
       haunchEnabled: this.wallHaunchToggle ? this.wallHaunchToggle.checked : false,
       haunchHeight: this.wallHaunchH ? this.wallHaunchH.value : 0,
       haunchLength: this.wallHaunchL ? this.wallHaunchL.value : 0,

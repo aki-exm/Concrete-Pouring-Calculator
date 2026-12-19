@@ -1,5 +1,5 @@
 /**
- * コンクリート打設量計算支援アプリ v5.2.0
+ * コンクリート打設量計算支援アプリ v5.3.0
  * メインアプリケーション統合エントリーポイント
  */
 
@@ -107,7 +107,7 @@ document.addEventListener('DOMContentLoaded', () => {
     onStateChange: saveAppState,
     onImportFromWall: () => {
       truckCtrl.setImportedWallData(wallCtrl.getTruckTransferData());
-      toast.show('竪壁タブから設計寸法（高さ・延長・幅・ハンチ）を取得しました 📥');
+      toast.show('竪壁タブから設計寸法（高さ・延長・幅・ハンチ・ポンプ設定）を取得しました 📥');
     }
   });
 

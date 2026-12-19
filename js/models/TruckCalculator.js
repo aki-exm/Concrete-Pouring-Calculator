@@ -1,3 +1,5 @@
+import { toNonNegativeNumber } from './VolumeUtils.js';
+
 export class TruckCalculator {
   /**
    * 生コン車の台数・待ち数量・打設可能高さを計算する
@@ -7,6 +9,8 @@ export class TruckCalculator {
    * @param {number} params.targetVol - 必要コンクリート量(m³)
    * @param {number} params.countN - 生コン車台数 n
    * @param {string} params.truckType - 車両タイプ 'large' または 'small'
+   * @param {boolean} params.pumpEnabled - ポンプ打ち（1台目ロス）有効フラグ
+   * @param {number} params.pumpLoss - 1台目のポンプ充填ロス量 (m³, 初期値 0.30)
    * @param {number} params.wallH - 設計高さ H0 (m)
    * @param {number} params.wallW1 - 上幅 W1 (m)
    * @param {number} params.wallW2 - 下幅 W2 (m)
@@ -25,6 +29,8 @@ export class TruckCalculator {
     targetVol = 0,
     countN = 0,
     truckType = 'large',
+    pumpEnabled = false,
+    pumpLoss = 0.3,
     wallH = 0,
     wallW1 = 0,
     wallW2 = 0,
@@ -38,7 +44,7 @@ export class TruckCalculator {
   }) {
     const lCap = Math.max(0.1, Number(largeCap) || 4.25);
     const sCap = Math.max(0.1, Number(smallCap) || 1.75);
-    const tVol = Math.max(0, Number(targetVol) || 0);
+    const tVol = toNonNegativeNumber(targetVol);
 
     // 大型車のみ計算
     const largeCount = Math.floor(tVol / lCap);
@@ -48,10 +54,12 @@ export class TruckCalculator {
     const smallCount = Math.floor(tVol / sCap);
     const smallRem = Math.max(0, tVol - (smallCount * sCap));
 
-    // n台での供給可能量
-    const n = Math.max(0, Number(countN) || 0);
+    // n台での積み込み量とポンプのロス（1台目充填分のみ1回差し引き）
+    const n = toNonNegativeNumber(countN);
     const singleCap = truckType === 'large' ? lCap : sCap;
-    const supplyVol = n * singleCap;
+    const loadedVol = n * singleCap;
+    const pumpLossVol = (Boolean(pumpEnabled) && n > 0) ? toNonNegativeNumber(pumpLoss) : 0;
+    const supplyVol = Math.max(0, loadedVol - pumpLossVol);
 
     // 二次方程式を利用した打設可能高さ (m) 算出（ハンチ体積考慮）
     const heightResult = TruckCalculator.calculatePossibleHeight({
@@ -73,6 +81,8 @@ export class TruckCalculator {
       largeRem,
       smallCount,
       smallRem,
+      loadedVol,
+      pumpLossVol,
       supplyVol,
       possibleHeight: heightResult.height,
       isFull: heightResult.isFull,

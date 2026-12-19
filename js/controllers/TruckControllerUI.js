@@ -1,5 +1,9 @@
 import { TruckCalculator } from '../models/TruckCalculator.js';
-import { bindModalEvents } from '../ui/SettingsModalHelper.js';
+import {
+  bindModalEvents,
+  bindToggleVisibility,
+  syncToggleVisibility
+} from '../ui/SettingsModalHelper.js';
 
 /**
  * 生コン車計算タブUIコントローラー
@@ -9,6 +13,10 @@ export class TruckControllerUI {
     this.toast = toast;
     this.onStateChange = onStateChange;
     this.onImportFromWall = onImportFromWall;
+
+    // ポンプ打ち（1台目ロス）設定
+    this.pumpEnabled = false;
+    this.pumpLoss = '0.30';
 
     // ハンチ等の連動用パラメータ保持
     this.haunchParams = {
@@ -41,6 +49,11 @@ export class TruckControllerUI {
     this.truckWallW2 = document.getElementById('truck-wall-w2');
     this.truckImportWallBtn = document.getElementById('truck-import-wall-btn');
 
+    this.truckLoadedVolRow = document.getElementById('truck-loaded-vol-row');
+    this.truckLoadedVolRes = document.getElementById('truck-loaded-vol-res');
+    this.truckPumpLossRow = document.getElementById('truck-pump-loss-row');
+    this.truckPumpLossRes = document.getElementById('truck-pump-loss-res');
+    this.truckSupplyVolLabel = document.getElementById('truck-supply-vol-label');
     this.truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
     this.truckPossibleHeightRes = document.getElementById('truck-possible-height-res');
 
@@ -55,6 +68,9 @@ export class TruckControllerUI {
     this.truckModalSaveBtn = document.getElementById('truck-modal-save-btn');
     this.modalTruckLargeCap = document.getElementById('modal-truck-large-cap');
     this.modalTruckSmallCap = document.getElementById('modal-truck-small-cap');
+    this.modalTruckPumpToggle = document.getElementById('modal-truck-pump-toggle');
+    this.modalTruckPumpInputs = document.getElementById('modal-truck-pump-inputs');
+    this.modalTruckPumpLoss = document.getElementById('modal-truck-pump-loss');
 
     this.truckClearBtn = document.getElementById('truck-clear-btn');
   }
@@ -68,15 +84,21 @@ export class TruckControllerUI {
       onOpen: () => {
         if (this.modalTruckLargeCap && this.truckLargeCap) this.modalTruckLargeCap.value = this.truckLargeCap.value;
         if (this.modalTruckSmallCap && this.truckSmallCap) this.modalTruckSmallCap.value = this.truckSmallCap.value;
+        syncToggleVisibility(this.modalTruckPumpToggle, this.modalTruckPumpInputs, this.pumpEnabled);
+        if (this.modalTruckPumpLoss) this.modalTruckPumpLoss.value = this.pumpLoss;
       },
       onSave: () => {
         if (this.modalTruckLargeCap && this.truckLargeCap) this.truckLargeCap.value = this.modalTruckLargeCap.value;
         if (this.modalTruckSmallCap && this.truckSmallCap) this.truckSmallCap.value = this.modalTruckSmallCap.value;
+        if (this.modalTruckPumpToggle) this.pumpEnabled = this.modalTruckPumpToggle.checked;
+        if (this.modalTruckPumpLoss) this.pumpLoss = this.modalTruckPumpLoss.value;
         this.updateLabels();
         this.calculate();
-        if (this.toast) this.toast.show('生コン車の車両容量設定を更新しました 🚚');
+        if (this.toast) this.toast.show('生コン車の設定を更新しました 🚚');
       }
     });
+
+    bindToggleVisibility(this.modalTruckPumpToggle, this.modalTruckPumpInputs);
 
     document.querySelectorAll('.truck-preset-btn').forEach(btn => {
       btn.addEventListener('click', (e) => {
@@ -86,6 +108,8 @@ export class TruckControllerUI {
           this.modalTruckLargeCap.value = val;
         } else if (target === 'small' && this.modalTruckSmallCap) {
           this.modalTruckSmallCap.value = val;
+        } else if (target === 'pump' && this.modalTruckPumpLoss) {
+          this.modalTruckPumpLoss.value = val;
         }
       });
     });
@@ -142,6 +166,13 @@ export class TruckControllerUI {
     if (data.wallW1 !== undefined && this.truckWallW1) this.truckWallW1.value = data.wallW1;
     if (data.wallW2 !== undefined && this.truckWallW2) this.truckWallW2.value = data.wallW2;
 
+    if (data.pumpEnabled !== undefined) {
+      this.pumpEnabled = Boolean(data.pumpEnabled);
+    }
+    if (data.pumpVolume !== undefined && data.pumpVolume !== '') {
+      this.pumpLoss = String(data.pumpVolume);
+    }
+
     this.haunchParams = {
       haunchEnabled: Boolean(data.haunchEnabled),
       haunchHeight: Number(data.haunchHeight) || 0,
@@ -163,6 +194,8 @@ export class TruckControllerUI {
       targetVol: this.truckTargetVol ? this.truckTargetVol.value : 0,
       countN: this.truckCountN ? this.truckCountN.value : 1,
       truckType: this.truckTypeSelect ? this.truckTypeSelect.value : 'large',
+      pumpEnabled: this.pumpEnabled,
+      pumpLoss: this.pumpLoss,
       wallH: this.truckWallH ? this.truckWallH.value : 0,
       wallW1: this.truckWallW1 ? this.truckWallW1.value : 0,
       wallW2: this.truckWallW2 ? this.truckWallW2.value : 0,
@@ -188,6 +221,14 @@ export class TruckControllerUI {
       if (this.truckSmallOnlyRes) this.truckSmallOnlyRes.textContent = '0 台 (待ち 0.00 m³)';
     }
 
+    const showPumpBreakdown = this.pumpEnabled && res.pumpLossVol > 0;
+    if (this.truckLoadedVolRow) this.truckLoadedVolRow.classList.toggle('hidden', !showPumpBreakdown);
+    if (this.truckLoadedVolRes) this.truckLoadedVolRes.textContent = `${res.loadedVol.toFixed(2)} m³`;
+    if (this.truckPumpLossRow) this.truckPumpLossRow.classList.toggle('hidden', !showPumpBreakdown);
+    if (this.truckPumpLossRes) this.truckPumpLossRes.textContent = `-${res.pumpLossVol.toFixed(2)} m³`;
+    if (this.truckSupplyVolLabel) {
+      this.truckSupplyVolLabel.textContent = showPumpBreakdown ? '実打設量 (ポンプ差引後):' : '供給コンクリート量:';
+    }
     if (this.truckSupplyVolRes) {
       this.truckSupplyVolRes.textContent = `${res.supplyVol.toFixed(2)} m³`;
     }
@@ -203,6 +244,8 @@ export class TruckControllerUI {
           const haunchBadge = (this.haunchParams.haunchEnabled || this.haunchParams.slabHaunchEnabled) ? ' [ハンチ補正込]' : '';
           this.truckPossibleHeightRes.textContent = `${res.possibleHeight.toFixed(2)} m${h0Text}${haunchBadge}`;
         }
+      } else if (showPumpBreakdown && res.loadedVol > 0 && res.supplyVol <= 0) {
+        this.truckPossibleHeightRes.textContent = '0.00 m (ポンプのロス超過)';
       } else {
         this.truckPossibleHeightRes.textContent = '0.00 m (条件数値を入力)';
       }
@@ -243,6 +286,8 @@ export class TruckControllerUI {
       truckWallL: this.truckWallL ? this.truckWallL.value : '',
       truckWallW1: this.truckWallW1 ? this.truckWallW1.value : '',
       truckWallW2: this.truckWallW2 ? this.truckWallW2.value : '',
+      truckPumpEnabled: this.pumpEnabled,
+      truckPumpLoss: this.pumpLoss,
       truckHaunchEnabled: this.haunchParams.haunchEnabled,
       truckHaunchH: this.haunchParams.haunchHeight,
       truckHaunchL: this.haunchParams.haunchLength,
@@ -264,6 +309,13 @@ export class TruckControllerUI {
     if (state.truckWallL !== undefined && this.truckWallL) this.truckWallL.value = state.truckWallL;
     if (state.truckWallW1 !== undefined && this.truckWallW1) this.truckWallW1.value = state.truckWallW1;
     if (state.truckWallW2 !== undefined && this.truckWallW2) this.truckWallW2.value = state.truckWallW2;
+
+    if (state.truckPumpEnabled !== undefined) {
+      this.pumpEnabled = Boolean(state.truckPumpEnabled);
+    }
+    if (state.truckPumpLoss !== undefined && state.truckPumpLoss !== '') {
+      this.pumpLoss = String(state.truckPumpLoss);
+    }
 
     if (state.truckHaunchEnabled !== undefined || state.truckSlabHaunchEnabled !== undefined) {
       this.haunchParams = {
