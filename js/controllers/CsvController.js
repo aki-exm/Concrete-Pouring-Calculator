@@ -76,14 +76,25 @@ export class CsvController {
     }
 
     if (this.fullscreenBtn && this.canvasWrapper) {
-      this.fullscreenBtn.addEventListener('click', () => {
-        const isFull = this.canvasWrapper.classList.toggle('is-fullscreen');
+      const setFullscreen = (isFull) => {
+        this.canvasWrapper.classList.toggle('is-fullscreen', isFull);
         this.fullscreenBtn.textContent = isFull ? '✖' : '⛶';
         this.fullscreenBtn.title = isFull ? '全画面解除' : '全画面表示';
+        this.fullscreenBtn.setAttribute('aria-label', isFull ? '図面の全画面表示を解除' : '図面を全画面表示');
         if (isFull && this.toast) {
           this.toast.show('図面を全画面表示にしました 📱');
         }
         setTimeout(() => this.renderCanvas(), 50);
+      };
+
+      this.fullscreenBtn.addEventListener('click', () => {
+        setFullscreen(!this.canvasWrapper.classList.contains('is-fullscreen'));
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && this.canvasWrapper.classList.contains('is-fullscreen')) {
+          setFullscreen(false);
+        }
       });
     }
 
@@ -177,7 +188,7 @@ export class CsvController {
     if (this.deleteSelectedPointsBtn) {
       this.deleteSelectedPointsBtn.addEventListener('click', () => {
         if (this.selectedPointIndices.length === 0) {
-          alert('削除する点が選択されていません。');
+          if (this.toast) this.toast.showWarning('⚠️ 削除する点が選択されていません');
           return;
         }
 
@@ -214,8 +225,8 @@ export class CsvController {
       this.reflectToWallBtn.addEventListener('click', () => {
         if (this.currentCalculatedValue > 0 && typeof this.onReflectToWall === 'function') {
           this.onReflectToWall(this.currentCalculatedValue);
-        } else {
-          alert('有効な数値が選択されていません。');
+        } else if (this.toast) {
+          this.toast.showWarning('⚠️ 図面または表から2点以上選択してください');
         }
       });
     }
@@ -224,8 +235,8 @@ export class CsvController {
       this.reflectToSlabBtn.addEventListener('click', () => {
         if (this.currentCalculatedValue > 0 && typeof this.onReflectToSlabDim === 'function') {
           this.onReflectToSlabDim(this.currentCalculatedValue);
-        } else {
-          alert('有効な数値が選択されていません。');
+        } else if (this.toast) {
+          this.toast.showWarning('⚠️ 図面または表から2点以上選択してください');
         }
       });
     }
@@ -234,8 +245,8 @@ export class CsvController {
       this.reflectToSlabAreaBtn.addEventListener('click', () => {
         if (this.currentCalculatedValue > 0 && typeof this.onReflectToSlabArea === 'function') {
           this.onReflectToSlabArea(this.currentCalculatedValue);
-        } else {
-          alert('有効な数値が選択されていません。');
+        } else if (this.toast) {
+          this.toast.showWarning('⚠️ 図面または表から3点以上選択してください');
         }
       });
     }
@@ -275,7 +286,9 @@ export class CsvController {
     this.canvasRenderer.resetView();
 
     if (this.csvPoints.length === 0) {
-      alert('有効な座標データが見つかりませんでした。\n対応形式: カンマ/タブ/スペース区切りの点名・X・Yデータ');
+      if (this.toast) {
+        this.toast.showWarning('⚠️ 有効な座標データが見つかりませんでした（形式: 点名, X, Y）', 4500);
+      }
       this.setUploadCompact(false);
       if (this.csvContentContainer) this.csvContentContainer.classList.add('hidden');
       return false;
@@ -350,6 +363,14 @@ export class CsvController {
         if (this.csvCalcResultVal) this.csvCalcResultVal.textContent = '0.000 m² (3点以上選択)';
       }
     }
+
+    const hasSelection = this.selectedPointIndices.length > 0;
+    const canReflect = this.currentCalculatedValue > 0;
+    if (this.reflectToWallBtn) this.reflectToWallBtn.disabled = !canReflect;
+    if (this.reflectToSlabBtn) this.reflectToSlabBtn.disabled = !canReflect;
+    if (this.reflectToSlabAreaBtn) this.reflectToSlabAreaBtn.disabled = !canReflect;
+    if (this.deleteSelectedPointsBtn) this.deleteSelectedPointsBtn.disabled = !hasSelection;
+    if (this.clearSelectionBtn) this.clearSelectionBtn.disabled = !hasSelection;
 
     this.renderCanvas(polygonPoints);
   }

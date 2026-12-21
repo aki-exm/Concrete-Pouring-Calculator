@@ -2,7 +2,8 @@ import { TruckCalculator } from '../models/TruckCalculator.js';
 import {
   bindModalEvents,
   bindToggleVisibility,
-  syncToggleVisibility
+  syncToggleVisibility,
+  renderSettingChips
 } from '../ui/SettingsModalHelper.js';
 
 /**
@@ -13,6 +14,10 @@ export class TruckControllerUI {
     this.toast = toast;
     this.onStateChange = onStateChange;
     this.onImportFromWall = onImportFromWall;
+
+    // 車両容量設定（設定モーダルで一元管理）
+    this.largeCap = '4.25';
+    this.smallCap = '1.75';
 
     // ポンプ打ち（1台目ロス）設定
     this.pumpEnabled = false;
@@ -30,11 +35,11 @@ export class TruckControllerUI {
 
     this.initElements();
     this.initEvents();
+    this.updateLabels();
+    this.renderSettingsSummary();
   }
 
   initElements() {
-    this.truckLargeCap = document.getElementById('truck-large-cap');
-    this.truckSmallCap = document.getElementById('truck-small-cap');
     this.truckTargetVol = document.getElementById('truck-target-vol');
 
     this.truckLargeOnlyRes = document.getElementById('truck-large-only-res');
@@ -63,6 +68,7 @@ export class TruckControllerUI {
     this.truckOptSmall = document.getElementById('truck-opt-small');
 
     this.truckSettingsBtn = document.getElementById('truck-settings-btn');
+    this.truckSettingsSummary = document.getElementById('truck-settings-summary');
     this.truckSettingsModal = document.getElementById('truck-settings-modal');
     this.truckModalCloseBtn = document.getElementById('truck-modal-close-btn');
     this.truckModalSaveBtn = document.getElementById('truck-modal-save-btn');
@@ -76,20 +82,24 @@ export class TruckControllerUI {
   }
 
   initEvents() {
-    bindModalEvents({
+    this.settingsModal = bindModalEvents({
       modalEl: this.truckSettingsModal,
       openBtn: this.truckSettingsBtn,
       closeBtn: this.truckModalCloseBtn,
       saveBtn: this.truckModalSaveBtn,
       onOpen: () => {
-        if (this.modalTruckLargeCap && this.truckLargeCap) this.modalTruckLargeCap.value = this.truckLargeCap.value;
-        if (this.modalTruckSmallCap && this.truckSmallCap) this.modalTruckSmallCap.value = this.truckSmallCap.value;
+        if (this.modalTruckLargeCap) this.modalTruckLargeCap.value = this.largeCap;
+        if (this.modalTruckSmallCap) this.modalTruckSmallCap.value = this.smallCap;
         syncToggleVisibility(this.modalTruckPumpToggle, this.modalTruckPumpInputs, this.pumpEnabled);
         if (this.modalTruckPumpLoss) this.modalTruckPumpLoss.value = this.pumpLoss;
       },
       onSave: () => {
-        if (this.modalTruckLargeCap && this.truckLargeCap) this.truckLargeCap.value = this.modalTruckLargeCap.value;
-        if (this.modalTruckSmallCap && this.truckSmallCap) this.truckSmallCap.value = this.modalTruckSmallCap.value;
+        if (this.modalTruckLargeCap && parseFloat(this.modalTruckLargeCap.value) > 0) {
+          this.largeCap = this.modalTruckLargeCap.value;
+        }
+        if (this.modalTruckSmallCap && parseFloat(this.modalTruckSmallCap.value) > 0) {
+          this.smallCap = this.modalTruckSmallCap.value;
+        }
         if (this.modalTruckPumpToggle) this.pumpEnabled = this.modalTruckPumpToggle.checked;
         if (this.modalTruckPumpLoss) this.pumpLoss = this.modalTruckPumpLoss.value;
         this.updateLabels();
@@ -123,7 +133,7 @@ export class TruckControllerUI {
     }
 
     [
-      this.truckLargeCap, this.truckSmallCap, this.truckTargetVol,
+      this.truckTargetVol,
       this.truckCountN, this.truckTypeSelect,
       this.truckWallH, this.truckWallL, this.truckWallW1, this.truckWallW2
     ].forEach(elem => {
@@ -134,17 +144,39 @@ export class TruckControllerUI {
     });
 
     if (this.truckClearBtn) {
-      this.truckClearBtn.addEventListener('click', () => this.clear());
+      this.truckClearBtn.addEventListener('click', () => this.clear({ withUndo: true }));
     }
   }
 
   updateLabels() {
-    const lCap = parseFloat(this.truckLargeCap ? this.truckLargeCap.value : 4.25) || 4.25;
-    const sCap = parseFloat(this.truckSmallCap ? this.truckSmallCap.value : 1.75) || 1.75;
+    const lCap = parseFloat(this.largeCap) || 4.25;
+    const sCap = parseFloat(this.smallCap) || 1.75;
     if (this.truckLargeLabel) this.truckLargeLabel.textContent = `大型車 (${lCap}m³) のみ:`;
     if (this.truckSmallLabel) this.truckSmallLabel.textContent = `小型車 (${sCap}m³) のみ:`;
     if (this.truckOptLarge) this.truckOptLarge.textContent = `大型 (${lCap}m³)`;
     if (this.truckOptSmall) this.truckOptSmall.textContent = `小型 (${sCap}m³)`;
+  }
+
+  renderSettingsSummary() {
+    const lCap = parseFloat(this.largeCap) || 4.25;
+    const sCap = parseFloat(this.smallCap) || 1.75;
+    const pumpLossVal = parseFloat(this.pumpLoss) || 0.3;
+    const hasHaunch = Boolean(this.haunchParams.haunchEnabled || this.haunchParams.slabHaunchEnabled);
+
+    const chips = [
+      { label: `大型 ${lCap}m³`, variant: 'active' },
+      { label: `小型 ${sCap}m³`, variant: 'active' }
+    ];
+    if (this.pumpEnabled) {
+      chips.push({ label: `ポンプロス -${pumpLossVal.toFixed(2)}m³`, variant: 'accent' });
+    }
+    if (hasHaunch) {
+      chips.push({ label: 'ハンチ補正連動中', variant: 'accent' });
+    }
+
+    renderSettingChips(this.truckSettingsSummary, chips, () => {
+      if (this.settingsModal) this.settingsModal.open();
+    });
   }
 
   /**
@@ -187,10 +219,11 @@ export class TruckControllerUI {
 
   calculate() {
     this.updateLabels();
+    this.renderSettingsSummary();
 
     const res = TruckCalculator.calculate({
-      largeCap: this.truckLargeCap ? this.truckLargeCap.value : 4.25,
-      smallCap: this.truckSmallCap ? this.truckSmallCap.value : 1.75,
+      largeCap: this.largeCap,
+      smallCap: this.smallCap,
       targetVol: this.truckTargetVol ? this.truckTargetVol.value : 0,
       countN: this.truckCountN ? this.truckCountN.value : 1,
       truckType: this.truckTypeSelect ? this.truckTypeSelect.value : 'large',
@@ -256,7 +289,24 @@ export class TruckControllerUI {
     }
   }
 
-  clear({ silent = false } = {}) {
+  clear({ silent = false, withUndo = false } = {}) {
+    const hasHaunch = Boolean(this.haunchParams.haunchEnabled || this.haunchParams.slabHaunchEnabled);
+    const hasValues = Boolean(
+      (this.truckTargetVol && this.truckTargetVol.value !== '') ||
+      (this.truckCountN && this.truckCountN.value !== '1' && this.truckCountN.value !== '') ||
+      (this.truckWallH && this.truckWallH.value !== '') ||
+      (this.truckWallL && this.truckWallL.value !== '') ||
+      (this.truckWallW1 && this.truckWallW1.value !== '') ||
+      (this.truckWallW2 && this.truckWallW2.value !== '') ||
+      hasHaunch
+    );
+
+    if (!hasValues) {
+      if (!silent && this.toast) this.toast.show('クリアする入力値がありません');
+      return;
+    }
+
+    const backup = withUndo ? this.getState() : null;
     if (this.truckTargetVol) this.truckTargetVol.value = '';
     if (this.truckCountN) this.truckCountN.value = '1';
     if (this.truckWallH) this.truckWallH.value = '';
@@ -272,13 +322,22 @@ export class TruckControllerUI {
       slabHaunchSize: 0
     };
     this.calculate();
-    if (!silent && this.toast) this.toast.show('生コン車の入力値をクリアしました 🧹');
+    if (!silent && this.toast) {
+      if (withUndo && backup) {
+        this.toast.showWithAction('生コン車の入力値をクリアしました 🧹', '↩️ 元に戻す', () => {
+          this.setState(backup);
+          this.toast.show('生コン車の入力値を復元しました ↩️');
+        }, 5000);
+      } else {
+        this.toast.show('生コン車の入力値をクリアしました 🧹');
+      }
+    }
   }
 
   getState() {
     return {
-      truckLargeCap: this.truckLargeCap ? this.truckLargeCap.value : 4.25,
-      truckSmallCap: this.truckSmallCap ? this.truckSmallCap.value : 1.75,
+      truckLargeCap: this.largeCap,
+      truckSmallCap: this.smallCap,
       truckTargetVol: this.truckTargetVol ? this.truckTargetVol.value : '',
       truckCountN: this.truckCountN ? this.truckCountN.value : '1',
       truckTypeSelect: this.truckTypeSelect ? this.truckTypeSelect.value : 'large',
@@ -299,8 +358,8 @@ export class TruckControllerUI {
 
   setState(state) {
     if (!state) return;
-    if (state.truckLargeCap && this.truckLargeCap) this.truckLargeCap.value = state.truckLargeCap;
-    if (state.truckSmallCap && this.truckSmallCap) this.truckSmallCap.value = state.truckSmallCap;
+    if (state.truckLargeCap) this.largeCap = String(state.truckLargeCap);
+    if (state.truckSmallCap) this.smallCap = String(state.truckSmallCap);
     if (state.truckTargetVol !== undefined && this.truckTargetVol) this.truckTargetVol.value = state.truckTargetVol;
     if (state.truckCountN && this.truckCountN) this.truckCountN.value = state.truckCountN;
     if (state.truckTypeSelect && this.truckTypeSelect) this.truckTypeSelect.value = state.truckTypeSelect;

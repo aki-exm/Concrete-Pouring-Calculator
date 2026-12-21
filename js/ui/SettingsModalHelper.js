@@ -13,32 +13,42 @@
  * @param {Function} [config.onSave]
  */
 export function bindModalEvents({ modalEl, openBtn, closeBtn, saveBtn, onOpen, onSave }) {
-  if (!modalEl) return;
+  if (!modalEl) return { open: () => {}, close: () => {} };
 
   const open = () => {
     if (typeof onOpen === 'function') onOpen();
     modalEl.classList.remove('hidden');
+    if (closeBtn) closeBtn.focus();
   };
 
-  const close = () => {
+  const close = ({ restoreFocus = false } = {}) => {
+    if (modalEl.classList.contains('hidden')) return;
     modalEl.classList.add('hidden');
+    if (restoreFocus && openBtn) openBtn.focus();
   };
 
   if (openBtn) {
     openBtn.addEventListener('click', open);
   }
   if (closeBtn) {
-    closeBtn.addEventListener('click', close);
+    closeBtn.addEventListener('click', () => close({ restoreFocus: true }));
   }
   modalEl.addEventListener('click', (e) => {
-    if (e.target === modalEl) close();
+    if (e.target === modalEl) close({ restoreFocus: true });
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modalEl.classList.contains('hidden')) {
+      close({ restoreFocus: true });
+    }
   });
   if (saveBtn) {
     saveBtn.addEventListener('click', () => {
-      close();
+      close({ restoreFocus: true });
       if (typeof onSave === 'function') onSave();
     });
   }
+
+  return { open, close };
 }
 
 /**
@@ -94,4 +104,30 @@ export function formatGrossLabel(lossEnabled, lossVal, pumpEnabled) {
   const lossText = lossEnabled ? `ロス${lossVal}%込` : 'ロス無';
   const pumpText = pumpEnabled ? '・ポンプ込' : '';
   return `必要体積 (${lossText}${pumpText}):`;
+}
+
+/**
+ * 現在の有効設定をチップバッジ一覧として描画する（タップで設定モーダルを開く）
+ * @param {HTMLElement|null} containerEl
+ * @param {Array<{label: string, variant?: 'active'|'accent'|'muted'}>} chips
+ * @param {Function} [onChipClick]
+ */
+export function renderSettingChips(containerEl, chips, onChipClick) {
+  if (!containerEl) return;
+  containerEl.innerHTML = '';
+
+  const fragment = document.createDocumentFragment();
+  chips.forEach(({ label, variant = 'active' }) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `setting-chip is-${variant}`;
+    btn.textContent = label;
+    btn.title = 'タップして設定を変更';
+    if (typeof onChipClick === 'function') {
+      btn.addEventListener('click', onChipClick);
+    }
+    fragment.appendChild(btn);
+  });
+
+  containerEl.appendChild(fragment);
 }

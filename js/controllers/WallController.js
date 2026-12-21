@@ -4,7 +4,8 @@ import {
   bindToggleVisibility,
   syncToggleVisibility,
   updateAdditionRow,
-  formatGrossLabel
+  formatGrossLabel,
+  renderSettingChips
 } from '../ui/SettingsModalHelper.js';
 
 /**
@@ -30,6 +31,7 @@ export class WallController {
 
     this.initElements();
     this.initEvents();
+    this.renderSettingsSummary();
   }
 
   initElements() {
@@ -39,6 +41,7 @@ export class WallController {
     this.wallW2 = document.getElementById('wall-w2');
 
     this.wallSettingsBtn = document.getElementById('wall-settings-btn');
+    this.wallSettingsSummary = document.getElementById('wall-settings-summary');
     this.wallSettingsModal = document.getElementById('wall-settings-modal');
     this.wallModalCloseBtn = document.getElementById('wall-modal-close-btn');
     this.wallModalSaveBtn = document.getElementById('wall-modal-save-btn');
@@ -76,12 +79,13 @@ export class WallController {
   }
 
   initEvents() {
-    bindModalEvents({
+    this.settingsModal = bindModalEvents({
       modalEl: this.wallSettingsModal,
       openBtn: this.wallSettingsBtn,
       closeBtn: this.wallModalCloseBtn,
       saveBtn: this.wallModalSaveBtn,
       onSave: () => {
+        this.calculate();
         if (this.toast) this.toast.show('竪壁の設定を保存・反映しました ⚙️');
       }
     });
@@ -100,7 +104,7 @@ export class WallController {
     });
 
     if (this.wallClearBtn) {
-      this.wallClearBtn.addEventListener('click', () => this.clear());
+      this.wallClearBtn.addEventListener('click', () => this.clear({ withUndo: true }));
     }
 
     if (this.sendToTruckBtn) {
@@ -155,8 +159,38 @@ export class WallController {
     };
   }
 
+  renderSettingsSummary() {
+    const lossEnabled = this.wallLossToggle ? this.wallLossToggle.checked : true;
+    const lossVal = this.wallLossVal ? (this.wallLossVal.value || '5.0') : '5.0';
+    const pumpEnabled = this.wallPumpToggle ? this.wallPumpToggle.checked : false;
+    const pumpVal = parseFloat(this.wallPumpVal ? this.wallPumpVal.value : 0.3) || 0.3;
+    const haunchEnabled = this.wallHaunchToggle ? this.wallHaunchToggle.checked : false;
+    const slabHaunchEnabled = this.wallSlabHaunchToggle ? this.wallSlabHaunchToggle.checked : false;
+
+    const chips = [
+      lossEnabled
+        ? { label: `ロス ${lossVal}%`, variant: 'active' }
+        : { label: 'ロス無', variant: 'muted' }
+    ];
+    if (pumpEnabled) {
+      chips.push({ label: `ポンプ +${pumpVal.toFixed(2)}m³`, variant: 'accent' });
+    }
+    if (haunchEnabled) {
+      chips.push({ label: '縦ハンチ ON', variant: 'accent' });
+    }
+    if (slabHaunchEnabled) {
+      chips.push({ label: '底板ハンチ ON', variant: 'accent' });
+    }
+
+    renderSettingChips(this.wallSettingsSummary, chips, () => {
+      if (this.settingsModal) this.settingsModal.open();
+    });
+  }
+
   calculate() {
     if (!this.wallH) return;
+
+    this.renderSettingsSummary();
 
     const lossEnabled = this.wallLossToggle ? this.wallLossToggle.checked : true;
     const pumpEnabled = this.wallPumpToggle ? this.wallPumpToggle.checked : false;
@@ -204,12 +238,36 @@ export class WallController {
     }
   }
 
-  clear() {
+  clear({ silent = false, withUndo = false } = {}) {
+    const hasValues = Boolean(
+      (this.wallH && this.wallH.value !== '') ||
+      (this.wallL && this.wallL.value !== '') ||
+      (this.wallW1 && this.wallW1.value !== '') ||
+      (this.wallW2 && this.wallW2.value !== '')
+    );
+
+    if (!hasValues) {
+      if (!silent && this.toast) this.toast.show('クリアする入力値がありません');
+      return;
+    }
+
+    const backup = withUndo ? this.getState() : null;
     if (this.wallH) this.wallH.value = '';
     if (this.wallL) this.wallL.value = '';
     if (this.wallW1) this.wallW1.value = '';
     if (this.wallW2) this.wallW2.value = '';
     this.calculate();
+
+    if (!silent && this.toast) {
+      if (withUndo && backup) {
+        this.toast.showWithAction('竪壁の入力値をクリアしました 🧹', '↩️ 元に戻す', () => {
+          this.setState(backup);
+          this.toast.show('竪壁の入力値を復元しました ↩️');
+        }, 5000);
+      } else {
+        this.toast.show('竪壁の入力値をクリアしました 🧹');
+      }
+    }
   }
 
   getState() {

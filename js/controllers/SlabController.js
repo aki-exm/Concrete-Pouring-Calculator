@@ -4,7 +4,8 @@ import {
   bindToggleVisibility,
   syncToggleVisibility,
   updateAdditionRow,
-  formatGrossLabel
+  formatGrossLabel,
+  renderSettingChips
 } from '../ui/SettingsModalHelper.js';
 
 /**
@@ -21,6 +22,7 @@ export class SlabController {
 
     this.initElements();
     this.initEvents();
+    this.renderSettingsSummary();
   }
 
   initElements() {
@@ -37,6 +39,7 @@ export class SlabController {
     this.slabT2 = document.getElementById('slab-thickness-2');
 
     this.slabSettingsBtn = document.getElementById('slab-settings-btn');
+    this.slabSettingsSummary = document.getElementById('slab-settings-summary');
     this.slabSettingsModal = document.getElementById('slab-settings-modal');
     this.slabModalCloseBtn = document.getElementById('slab-modal-close-btn');
     this.slabModalSaveBtn = document.getElementById('slab-modal-save-btn');
@@ -60,12 +63,13 @@ export class SlabController {
   }
 
   initEvents() {
-    bindModalEvents({
+    this.settingsModal = bindModalEvents({
       modalEl: this.slabSettingsModal,
       openBtn: this.slabSettingsBtn,
       closeBtn: this.slabModalCloseBtn,
       saveBtn: this.slabModalSaveBtn,
       onSave: () => {
+        this.calculate();
         if (this.toast) this.toast.show('底板の設定を保存・反映しました ⚙️');
       }
     });
@@ -88,7 +92,7 @@ export class SlabController {
     });
 
     if (this.slabClearBtn) {
-      this.slabClearBtn.addEventListener('click', () => this.clear());
+      this.slabClearBtn.addEventListener('click', () => this.clear({ withUndo: true }));
     }
 
     if (this.sendToTruckBtn) {
@@ -151,8 +155,30 @@ export class SlabController {
     this.calculate();
   }
 
+  renderSettingsSummary() {
+    const lossEnabled = this.slabLossToggle ? this.slabLossToggle.checked : true;
+    const lossVal = this.slabLossVal ? (this.slabLossVal.value || '5.0') : '5.0';
+    const pumpEnabled = this.slabPumpToggle ? this.slabPumpToggle.checked : false;
+    const pumpVal = parseFloat(this.slabPumpVal ? this.slabPumpVal.value : 0.3) || 0.3;
+
+    const chips = [
+      lossEnabled
+        ? { label: `ロス ${lossVal}%`, variant: 'active' }
+        : { label: 'ロス無', variant: 'muted' }
+    ];
+    if (pumpEnabled) {
+      chips.push({ label: `ポンプ +${pumpVal.toFixed(2)}m³`, variant: 'accent' });
+    }
+
+    renderSettingChips(this.slabSettingsSummary, chips, () => {
+      if (this.settingsModal) this.settingsModal.open();
+    });
+  }
+
   calculate() {
     if (!this.slabW) return;
+
+    this.renderSettingsSummary();
 
     const lossEnabled = this.slabLossToggle ? this.slabLossToggle.checked : true;
     const pumpEnabled = this.slabPumpToggle ? this.slabPumpToggle.checked : false;
@@ -191,13 +217,38 @@ export class SlabController {
     }
   }
 
-  clear() {
+  clear({ silent = false, withUndo = false } = {}) {
+    const hasValues = Boolean(
+      (this.slabW && this.slabW.value !== '') ||
+      (this.slabL && this.slabL.value !== '') ||
+      (this.slabT && this.slabT.value !== '') ||
+      (this.slabArea && this.slabArea.value !== '') ||
+      (this.slabT2 && this.slabT2.value !== '')
+    );
+
+    if (!hasValues) {
+      if (!silent && this.toast) this.toast.show('クリアする入力値がありません');
+      return;
+    }
+
+    const backup = withUndo ? this.getState() : null;
     if (this.slabW) this.slabW.value = '';
     if (this.slabL) this.slabL.value = '';
     if (this.slabT) this.slabT.value = '';
     if (this.slabArea) this.slabArea.value = '';
     if (this.slabT2) this.slabT2.value = '';
     this.calculate();
+
+    if (!silent && this.toast) {
+      if (withUndo && backup) {
+        this.toast.showWithAction('底板の入力値をクリアしました 🧹', '↩️ 元に戻す', () => {
+          this.setState(backup);
+          this.toast.show('底板の入力値を復元しました ↩️');
+        }, 5000);
+      } else {
+        this.toast.show('底板の入力値をクリアしました 🧹');
+      }
+    }
   }
 
   getState() {

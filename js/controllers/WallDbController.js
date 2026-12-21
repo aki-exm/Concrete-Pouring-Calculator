@@ -22,7 +22,13 @@ export class WallDbController {
 
   initElements() {
     this.dbCsvFileInput = document.getElementById('db-csv-file-input');
+    this.dbCsvFileLabel = document.querySelector('label[for="db-csv-file-input"]');
     this.dbExportCsvBtn = document.getElementById('db-export-csv-btn');
+
+    this.dbToggleAddFormBtn = document.getElementById('db-toggle-add-form-btn');
+    this.dbAddFormPanel = document.getElementById('db-add-form-panel');
+    this.dbCancelAddBtn = document.getElementById('db-cancel-add-btn');
+    this.dbCountBadge = document.getElementById('db-count-badge');
 
     this.dbInputName = document.getElementById('db-input-name');
     this.dbInputTotalH = document.getElementById('db-input-total-h');
@@ -43,6 +49,23 @@ export class WallDbController {
   }
 
   initEvents() {
+    if (this.dbToggleAddFormBtn) {
+      this.dbToggleAddFormBtn.addEventListener('click', () => this.toggleAddForm());
+    }
+
+    if (this.dbCancelAddBtn) {
+      this.dbCancelAddBtn.addEventListener('click', () => this.toggleAddForm(false));
+    }
+
+    if (this.dbCsvFileLabel && this.dbCsvFileInput) {
+      this.dbCsvFileLabel.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.dbCsvFileInput.click();
+        }
+      });
+    }
+
     if (this.dbSearchInput) {
       this.dbSearchInput.addEventListener('input', () => this.renderTable());
     }
@@ -89,12 +112,39 @@ export class WallDbController {
     }
   }
 
+  toggleAddForm(forceOpen) {
+    if (!this.dbAddFormPanel || !this.dbToggleAddFormBtn) return;
+    const isCurrentlyHidden = this.dbAddFormPanel.classList.contains('hidden');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : isCurrentlyHidden;
+
+    this.dbAddFormPanel.classList.toggle('hidden', !shouldOpen);
+    this.dbToggleAddFormBtn.setAttribute('aria-expanded', String(shouldOpen));
+    this.dbToggleAddFormBtn.textContent = shouldOpen ? '✕ フォームを閉じる' : '＋ 新規登録';
+
+    if (shouldOpen && this.dbInputName) {
+      this.dbInputName.focus();
+    }
+  }
+
   renderTable() {
     const query = this.dbSearchInput ? (this.dbSearchInput.value || '') : '';
+    const totalCount = this.wallDb.items.length;
     const filtered = this.wallDb.search(query);
-    TableComponent.renderDbTable(this.dbTableTbody, filtered, this.selectedDbId, {
-      onSelectItem: (id) => this.selectItem(id)
-    });
+    TableComponent.renderDbTable(
+      this.dbTableTbody,
+      filtered,
+      this.selectedDbId,
+      { onSelectItem: (id) => this.selectItem(id) },
+      { totalCount, query: query.trim() }
+    );
+    if (this.dbCountBadge) {
+      this.dbCountBadge.textContent = query.trim()
+        ? `${filtered.length} / ${totalCount} 件`
+        : `${totalCount} 件`;
+    }
+    if (this.dbExportCsvBtn) {
+      this.dbExportCsvBtn.disabled = totalCount === 0;
+    }
     this.updateSelectedView();
   }
 
@@ -116,7 +166,8 @@ export class WallDbController {
   addItem() {
     const name = this.dbInputName ? this.dbInputName.value.trim() : '';
     if (!name) {
-      alert('規格名・型番を入力してください。');
+      if (this.toast) this.toast.showWarning('⚠️ 規格名・型番を入力してください');
+      if (this.dbInputName) this.dbInputName.focus();
       return;
     }
 
@@ -139,6 +190,7 @@ export class WallDbController {
     if (this.dbInputSlabT) this.dbInputSlabT.value = '';
 
     StorageManager.saveDb(this.wallDb.items);
+    this.toggleAddForm(false);
     this.renderTable();
     if (this.toast) this.toast.show(`擁壁「${name}」を追加しました`);
   }
@@ -167,8 +219,8 @@ export class WallDbController {
         StorageManager.saveDb(this.wallDb.items);
         this.renderTable();
         if (this.toast) this.toast.show(`${file.name} から擁壁データを読み込みました`);
-      } else {
-        alert('有効な擁壁CSVデータが見つかりませんでした。\n形式: 規格名, 総高さ, 底板上高さ, 上幅, 下幅, 底板厚');
+      } else if (this.toast) {
+        this.toast.showWarning('⚠️ 有効な擁壁CSVデータが見つかりませんでした', 4000);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -176,7 +228,7 @@ export class WallDbController {
 
   exportCsv() {
     if (this.wallDb.items.length === 0) {
-      alert('書き出す擁壁データがありません。');
+      if (this.toast) this.toast.showWarning('⚠️ 書き出す擁壁データがありません');
       return;
     }
 

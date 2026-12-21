@@ -1,5 +1,5 @@
 /**
- * コンクリート打設量計算支援アプリ v5.3.0
+ * コンクリート打設量計算支援アプリ v5.4.0
  * メインアプリケーション統合エントリーポイント
  */
 
@@ -20,7 +20,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function switchTab(tabId) {
     tabButtons.forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.tab === tabId);
+      const isActive = btn.dataset.tab === tabId;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-selected', String(isActive));
     });
     tabContents.forEach(content => {
       content.classList.toggle('active', content.id === tabId);
@@ -123,8 +125,8 @@ document.addEventListener('DOMContentLoaded', () => {
           truck: truckCtrl.getState()
         };
 
-        wallCtrl.clear();
-        slabCtrl.clear();
+        wallCtrl.clear({ silent: true });
+        slabCtrl.clear({ silent: true });
         truckCtrl.clear({ silent: true });
 
         toast.showWithAction('入力データを初期化しました 🔄', '↩️ 元に戻す', () => {

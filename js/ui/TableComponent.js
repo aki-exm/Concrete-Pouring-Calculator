@@ -88,10 +88,27 @@ export class TableComponent {
    * @param {number|null} selectedId
    * @param {Object} callbacks
    * @param {Function} callbacks.onSelectItem - (id) => void
+   * @param {Object} [options]
+   * @param {number} [options.totalCount] - 検索前の全件数
+   * @param {string} [options.query] - 現在の検索キーワード
    */
-  static renderDbTable(tbody, items, selectedId, callbacks = {}) {
+  static renderDbTable(tbody, items, selectedId, callbacks = {}, options = {}) {
     if (!tbody) return;
     tbody.innerHTML = '';
+
+    if (items.length === 0) {
+      const { totalCount = 0, query = '' } = options;
+      const tr = document.createElement('tr');
+      tr.className = 'table-empty-row';
+      const td = document.createElement('td');
+      td.colSpan = 6;
+      td.textContent = totalCount === 0
+        ? '登録済みの擁壁データがありません。「CSV読み込み」または右上の「＋ 新規登録」から追加してください。'
+        : `「${query}」に一致する擁壁データがありません。検索ワードを変えてお試しください。`;
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
 
     const fragment = document.createDocumentFragment();
 

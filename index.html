@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>打設量計算支援アプリ</title>
   <meta name="description" content="現場でスマホから素早くコンクリート打設量や生コン車台数を計算できる支援ツール">
   <meta name="theme-color" content="#0f172a">
@@ -15,43 +15,46 @@
 </head>
 <body>
   <div class="app-container">
-    <!-- ヘッダー -->
-    <header class="app-header">
-      <div class="header-title">
-        <svg class="header-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5m-4 0h4"/>
-        </svg>
-        <h1>打設量計算支援</h1>
-      </div>
-      <div class="header-right-actions">
-        <button class="btn btn-xs btn-outline header-reset-btn" id="app-reset-all-btn" title="すべての入力数値を初期化">🔄 全リセット</button>
-        <div class="header-badge">PWA対応</div>
-      </div>
-    </header>
+    <!-- 固定ヘッダー＆タブナビゲーション -->
+    <div class="app-sticky-top">
+      <!-- ヘッダー -->
+      <header class="app-header">
+        <div class="header-title">
+          <svg class="header-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5m0 0v-5a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v5m-4 0h4"/>
+          </svg>
+          <h1>打設量計算支援</h1>
+        </div>
+        <div class="header-right-actions">
+          <button type="button" class="btn btn-xs btn-outline header-reset-btn" id="app-reset-all-btn" title="すべての入力数値を初期化">🔄 全リセット</button>
+          <div class="header-badge">PWA対応</div>
+        </div>
+      </header>
 
-    <!-- タブナビゲーション (5タブ) -->
-    <nav class="tab-nav">
-      <button class="tab-btn active" data-tab="tab-wall">
-        <span class="tab-icon">📐</span>
-        <span>竪壁</span>
-      </button>
-      <button class="tab-btn" data-tab="tab-slab">
-        <span class="tab-icon">🟦</span>
-        <span>底板</span>
-      </button>
-      <button class="tab-btn" data-tab="tab-csv">
-        <span class="tab-icon">🗺️</span>
-        <span>座標CSV</span>
-      </button>
-      <button class="tab-btn" data-tab="tab-wall-db">
-        <span class="tab-icon">🏛️</span>
-        <span>擁壁DB</span>
-      </button>
-      <button class="tab-btn" data-tab="tab-truck">
-        <span class="tab-icon">🚚</span>
-        <span>生コン車</span>
-      </button>
-    </nav>
+      <!-- タブナビゲーション (5タブ) -->
+      <nav class="tab-nav" role="tablist" aria-label="計算機能タブ">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" aria-controls="tab-wall" data-tab="tab-wall">
+          <span class="tab-icon" aria-hidden="true">📐</span>
+          <span>竪壁</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-slab" data-tab="tab-slab">
+          <span class="tab-icon" aria-hidden="true">🟦</span>
+          <span>底板</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-csv" data-tab="tab-csv">
+          <span class="tab-icon" aria-hidden="true">🗺️</span>
+          <span>座標CSV</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-wall-db" data-tab="tab-wall-db">
+          <span class="tab-icon" aria-hidden="true">🏛️</span>
+          <span>擁壁DB</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" aria-controls="tab-truck" data-tab="tab-truck">
+          <span class="tab-icon" aria-hidden="true">🚚</span>
+          <span>生コン車</span>
+        </button>
+      </nav>
+    </div>
 
     <!-- メインコンテンツ領域 -->
     <main class="content-area">
@@ -61,25 +64,26 @@
         <div class="card">
           <div class="card-header-with-action">
             <h2 class="card-title">竪壁の体積計算</h2>
-            <button class="btn btn-sm btn-secondary" id="wall-settings-btn">⚙️ 設定</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="wall-settings-btn">⚙️ 設定</button>
           </div>
+          <div class="active-settings-bar" id="wall-settings-summary" role="group" aria-label="現在の竪壁計算設定"></div>
           
           <div class="input-grid">
             <div class="input-group">
               <label for="wall-height">高さ H (m)</label>
-              <input type="number" id="wall-height" step="0.1" placeholder="例: 2.00" inputmode="decimal">
+              <input type="number" id="wall-height" step="any" placeholder="例: 2.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="wall-length">延長 L (m)</label>
-              <input type="number" id="wall-length" step="0.1" placeholder="例: 10.00" inputmode="decimal">
+              <input type="number" id="wall-length" step="any" placeholder="例: 10.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="wall-w1">上幅 W1 (m)</label>
-              <input type="number" id="wall-w1" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+              <input type="number" id="wall-w1" step="any" placeholder="例: 0.30" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="wall-w2">下幅 W2 (m)</label>
-              <input type="number" id="wall-w2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+              <input type="number" id="wall-w2" step="any" placeholder="例: 0.50" inputmode="decimal">
             </div>
           </div>
 
@@ -118,14 +122,15 @@
         <div class="card">
           <div class="card-header-with-action">
             <h2 class="card-title">底板の体積計算</h2>
-            <button class="btn btn-sm btn-secondary" id="slab-settings-btn">⚙️ 設定</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="slab-settings-btn">⚙️ 設定</button>
           </div>
+          <div class="active-settings-bar" id="slab-settings-summary" role="group" aria-label="現在の底板計算設定"></div>
 
           <div class="mode-switch-container margin-bottom-sm">
             <span class="mode-label">計算方法:</span>
             <div class="segmented-control">
-              <button class="segment-btn active" id="slab-mode-dim-btn">寸法 (幅・延長・厚み)</button>
-              <button class="segment-btn" id="slab-mode-area-btn">面積 × 厚み</button>
+              <button type="button" class="segment-btn active" id="slab-mode-dim-btn">寸法 (幅・延長・厚み)</button>
+              <button type="button" class="segment-btn" id="slab-mode-area-btn">面積 × 厚み</button>
             </div>
           </div>
           
@@ -133,15 +138,15 @@
           <div id="slab-dim-inputs" class="input-grid">
             <div class="input-group">
               <label for="slab-width">幅 W (m)</label>
-              <input type="number" id="slab-width" step="0.1" placeholder="例: 3.00" inputmode="decimal">
+              <input type="number" id="slab-width" step="any" placeholder="例: 3.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="slab-length">延長 L (m)</label>
-              <input type="number" id="slab-length" step="0.1" placeholder="例: 15.00" inputmode="decimal">
+              <input type="number" id="slab-length" step="any" placeholder="例: 15.00" inputmode="decimal">
             </div>
             <div class="input-group full-width">
               <label for="slab-thickness">厚み T (m)</label>
-              <input type="number" id="slab-thickness" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+              <input type="number" id="slab-thickness" step="any" placeholder="例: 0.50" inputmode="decimal">
             </div>
           </div>
 
@@ -149,11 +154,11 @@
           <div id="slab-area-inputs" class="input-grid hidden">
             <div class="input-group">
               <label for="slab-area">面積 A (m²)</label>
-              <input type="number" id="slab-area" step="0.1" placeholder="例: 45.00" inputmode="decimal">
+              <input type="number" id="slab-area" step="any" placeholder="例: 45.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="slab-thickness-2">厚み T (m)</label>
-              <input type="number" id="slab-thickness-2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+              <input type="number" id="slab-thickness-2" step="any" placeholder="例: 0.50" inputmode="decimal">
             </div>
           </div>
 
@@ -214,22 +219,22 @@
             </div>
 
             <div class="reflect-actions">
-              <button class="btn btn-sm btn-outline" id="reflect-to-wall-btn">竪壁延長へ反映 ➔</button>
-              <button class="btn btn-sm btn-outline" id="reflect-to-slab-btn">底板延長へ反映 ➔</button>
-              <button class="btn btn-sm btn-outline hidden" id="reflect-to-slab-area-btn">底板面積へ反映 ➔</button>
-              <button class="btn btn-sm btn-primary active hidden" id="auto-sort-clockwise-btn">自動整列: ON 🔄</button>
-              <button class="btn btn-sm btn-secondary" id="delete-selected-points-btn">選択した点を削除 🗑️</button>
+              <button type="button" class="btn btn-sm btn-outline" id="reflect-to-wall-btn" disabled>竪壁延長へ反映 ➔</button>
+              <button type="button" class="btn btn-sm btn-outline" id="reflect-to-slab-btn" disabled>底板延長へ反映 ➔</button>
+              <button type="button" class="btn btn-sm btn-outline hidden" id="reflect-to-slab-area-btn" disabled>底板面積へ反映 ➔</button>
+              <button type="button" class="btn btn-sm btn-primary active hidden" id="auto-sort-clockwise-btn">自動整列: ON 🔄</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="delete-selected-points-btn" disabled>選択した点を削除 🗑️</button>
             </div>
 
             <div class="canvas-wrapper">
               <div class="canvas-header">
                 <span>図面プレビュー (タップで選択)</span>
                 <div class="canvas-controls">
-                  <button class="btn-icon-sm" id="zoom-in-btn" title="拡大">➕</button>
-                  <button class="btn-icon-sm" id="zoom-out-btn" title="縮小">➖</button>
-                  <button class="btn-icon-sm" id="zoom-reset-btn" title="初期表示">🔄</button>
-                  <button class="btn-icon-sm" id="fullscreen-btn" title="全画面表示">⛶</button>
-                  <button class="btn-text-sm" id="clear-selection-btn">選択解除</button>
+                  <button type="button" class="btn-icon-sm" id="zoom-in-btn" title="拡大" aria-label="図面を拡大">➕</button>
+                  <button type="button" class="btn-icon-sm" id="zoom-out-btn" title="縮小" aria-label="図面を縮小">➖</button>
+                  <button type="button" class="btn-icon-sm" id="zoom-reset-btn" title="初期表示" aria-label="図面の表示をリセット">🔄</button>
+                  <button type="button" class="btn-icon-sm" id="fullscreen-btn" title="全画面表示" aria-label="図面を全画面表示">⛶</button>
+                  <button type="button" class="btn-text-sm" id="clear-selection-btn" disabled>選択解除</button>
                 </div>
               </div>
               <canvas id="csv-canvas" width="600" height="400"></canvas>
@@ -256,53 +261,62 @@
       <!-- タブ4: 擁壁DB -->
       <section id="tab-wall-db" class="tab-content">
         <div class="card">
-          <h2 class="card-title">擁壁過去データ（DB）管理</h2>
+          <div class="card-header-with-action">
+            <h2 class="card-title">擁壁過去データ（DB）管理</h2>
+            <button type="button" class="btn btn-sm btn-outline" id="db-toggle-add-form-btn" aria-expanded="false" aria-controls="db-add-form-panel">＋ 新規登録</button>
+          </div>
 
           <div class="db-actions-bar">
             <input type="file" id="db-csv-file-input" accept=".csv, .txt, text/csv, text/plain, text/x-csv, application/vnd.ms-excel, text/comma-separated-values" class="file-input-hidden">
-            <label for="db-csv-file-input" class="btn btn-sm btn-secondary">
+            <label for="db-csv-file-input" class="btn btn-sm btn-secondary" tabindex="0">
               <span>📥 CSV読み込み</span>
             </label>
-            <button class="btn btn-sm btn-secondary" id="db-export-csv-btn">📤 CSV書き出し</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="db-export-csv-btn">📤 CSV書き出し</button>
+          </div>
+
+          <div id="db-add-form-panel" class="collapsible-panel hidden">
+            <div class="section-subtitle mt-0">新規擁壁データの追加・書き込み</div>
+            <div class="input-grid">
+              <div class="input-group full-width">
+                <label for="db-input-name">規格名・型番</label>
+                <input type="text" id="db-input-name" placeholder="例: L型擁壁 H2000">
+              </div>
+              <div class="input-group">
+                <label for="db-input-total-h">総高さ (m)</label>
+                <input type="number" id="db-input-total-h" step="any" placeholder="例: 2.00" inputmode="decimal">
+              </div>
+              <div class="input-group">
+                <label for="db-input-stem-h">底板上高さ H (m)</label>
+                <input type="number" id="db-input-stem-h" step="any" placeholder="例: 1.75" inputmode="decimal">
+              </div>
+              <div class="input-group">
+                <label for="db-input-w1">上幅 W1 (m)</label>
+                <input type="number" id="db-input-w1" step="any" placeholder="例: 0.20" inputmode="decimal">
+              </div>
+              <div class="input-group">
+                <label for="db-input-w2">下幅 W2 (m)</label>
+                <input type="number" id="db-input-w2" step="any" placeholder="例: 0.30" inputmode="decimal">
+              </div>
+              <div class="input-group full-width">
+                <label for="db-input-slab-t">底板厚 T (m)</label>
+                <input type="number" id="db-input-slab-t" step="any" placeholder="例: 0.25" inputmode="decimal">
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn btn-sm btn-secondary" id="db-cancel-add-btn">閉じる</button>
+              <button type="button" class="btn btn-sm btn-primary" id="db-add-item-btn">データベースに追加登録 ➕</button>
+            </div>
           </div>
 
           <hr class="divider">
 
-          <div class="section-subtitle">新規擁壁データの追加・書き込み</div>
-          <div class="input-grid">
-            <div class="input-group full-width">
-              <label for="db-input-name">規格名・型番</label>
-              <input type="text" id="db-input-name" placeholder="例: L型擁壁 H2000">
-            </div>
-            <div class="input-group">
-              <label for="db-input-total-h">総高さ (m)</label>
-              <input type="number" id="db-input-total-h" step="0.1" placeholder="例: 2.00" inputmode="decimal">
-            </div>
-            <div class="input-group">
-              <label for="db-input-stem-h">底板上高さ H (m)</label>
-              <input type="number" id="db-input-stem-h" step="0.1" placeholder="例: 1.75" inputmode="decimal">
-            </div>
-            <div class="input-group">
-              <label for="db-input-w1">上幅 W1 (m)</label>
-              <input type="number" id="db-input-w1" step="0.1" placeholder="例: 0.20" inputmode="decimal">
-            </div>
-            <div class="input-group">
-              <label for="db-input-w2">下幅 W2 (m)</label>
-              <input type="number" id="db-input-w2" step="0.1" placeholder="例: 0.30" inputmode="decimal">
-            </div>
-            <div class="input-group full-width">
-              <label for="db-input-slab-t">底板厚 T (m)</label>
-              <input type="number" id="db-input-slab-t" step="0.1" placeholder="例: 0.25" inputmode="decimal">
-            </div>
+          <div class="card-header-with-action">
+            <div class="section-subtitle">登録済み擁壁データ一覧</div>
+            <span class="count-badge" id="db-count-badge">0 件</span>
           </div>
-          
-          <button class="btn btn-primary full-width-btn" id="db-add-item-btn">データベースに追加登録 ➕</button>
-
-          <hr class="divider">
-
-          <div class="section-subtitle">登録済み擁壁データ一覧</div>
           <div class="input-group margin-bottom-sm">
-            <input type="text" id="db-search-input" placeholder="🔍 規格名で検索...">
+            <label for="db-search-input" class="sr-only">規格名で検索</label>
+            <input type="text" id="db-search-input" aria-label="規格名で検索" placeholder="🔍 規格名で検索...">
           </div>
 
           <div id="db-selected-info-box" class="result-box db-selected-box hidden">
@@ -311,9 +325,9 @@
               <span class="result-value" id="db-selected-name-val">-</span>
             </div>
             <div class="reflect-actions margin-top-xs">
-              <button class="btn btn-sm btn-primary" id="db-send-to-wall-btn">竪壁計算へ寸法を反映 ➔</button>
-              <button class="btn btn-sm btn-primary" id="db-send-to-slab-btn">底板計算へ厚みを反映 ➔</button>
-              <button class="btn btn-sm btn-secondary" id="db-delete-selected-btn">削除 🗑️</button>
+              <button type="button" class="btn btn-sm btn-primary" id="db-send-to-wall-btn">竪壁計算へ寸法を反映 ➔</button>
+              <button type="button" class="btn btn-sm btn-primary" id="db-send-to-slab-btn">底板計算へ厚みを反映 ➔</button>
+              <button type="button" class="btn btn-sm btn-danger-outline" id="db-delete-selected-btn">削除 🗑️</button>
             </div>
           </div>
 
@@ -341,28 +355,15 @@
         <div class="card">
           <div class="card-header-with-action">
             <h2 class="card-title">生コン車 シミュレーション</h2>
-            <button class="btn btn-sm btn-secondary" id="truck-settings-btn">⚙️ 設定</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="truck-settings-btn">⚙️ 設定</button>
           </div>
+          <div class="active-settings-bar" id="truck-settings-summary" role="group" aria-label="現在の生コン車設定"></div>
 
-          <div class="section-subtitle">車両仕様設定</div>
-          <div class="input-grid">
-            <div class="input-group">
-              <label for="truck-large-cap">大型車容量 (m³)</label>
-              <input type="number" id="truck-large-cap" step="0.05" value="4.25" inputmode="decimal">
-            </div>
-            <div class="input-group">
-              <label for="truck-small-cap">小型車容量 (m³)</label>
-              <input type="number" id="truck-small-cap" step="0.05" value="1.75" inputmode="decimal">
-            </div>
-          </div>
-
-          <hr class="divider">
-
-          <div class="section-subtitle">① 必要台数計算</div>
+          <div class="section-subtitle mt-0">① 必要台数計算</div>
           <div class="input-grid">
             <div class="input-group full-width">
               <label for="truck-target-vol">必要コンクリート量 (m³)</label>
-              <input type="number" id="truck-target-vol" step="0.1" placeholder="例: 12.50" inputmode="decimal">
+              <input type="number" id="truck-target-vol" step="any" placeholder="例: 12.50" inputmode="decimal">
             </div>
           </div>
 
@@ -381,7 +382,7 @@
 
           <div class="card-header-with-action mt-md">
             <div class="section-subtitle">② n台での竪壁打設可能高さ計算</div>
-            <button class="btn btn-sm btn-secondary" id="truck-import-wall-btn">📥 竪壁タブから取得</button>
+            <button type="button" class="btn btn-sm btn-secondary" id="truck-import-wall-btn">📥 竪壁タブから取得</button>
           </div>
 
           <div class="input-grid">
@@ -398,19 +399,19 @@
             </div>
             <div class="input-group">
               <label for="truck-wall-h">設計高さ H (m)</label>
-              <input type="number" id="truck-wall-h" step="0.1" placeholder="例: 2.00" inputmode="decimal">
+              <input type="number" id="truck-wall-h" step="any" placeholder="例: 2.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="truck-wall-l">延長 L (m)</label>
-              <input type="number" id="truck-wall-l" step="0.1" placeholder="例: 10.00" inputmode="decimal">
+              <input type="number" id="truck-wall-l" step="any" placeholder="例: 10.00" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="truck-wall-w1">上幅 W1 (m)</label>
-              <input type="number" id="truck-wall-w1" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+              <input type="number" id="truck-wall-w1" step="any" placeholder="例: 0.30" inputmode="decimal">
             </div>
             <div class="input-group">
               <label for="truck-wall-w2">下幅 W2 (m)</label>
-              <input type="number" id="truck-wall-w2" step="0.1" placeholder="例: 0.50" inputmode="decimal">
+              <input type="number" id="truck-wall-w2" step="any" placeholder="例: 0.50" inputmode="decimal">
             </div>
           </div>
 
@@ -434,7 +435,7 @@
           </div>
 
           <div class="card-actions">
-            <button class="btn btn-secondary" id="truck-clear-btn">クリア</button>
+            <button type="button" class="btn btn-secondary" id="truck-clear-btn">クリア</button>
           </div>
         </div>
       </section>
@@ -442,11 +443,11 @@
     </main>
 
     <!-- 竪壁 設定モーダル -->
-    <div id="wall-settings-modal" class="modal-overlay hidden">
+    <div id="wall-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="wall-modal-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h3 class="modal-title">⚙️ 竪壁の計算設定</h3>
-          <button class="modal-close-btn" id="wall-modal-close-btn">✕</button>
+          <h3 class="modal-title" id="wall-modal-title">⚙️ 竪壁の計算設定</h3>
+          <button type="button" class="modal-close-btn" id="wall-modal-close-btn" aria-label="設定を閉じる">✕</button>
         </div>
         <div class="modal-body">
           <!-- ロス率 -->
@@ -461,7 +462,7 @@
             <div class="setting-inputs" id="wall-loss-inputs">
               <div class="input-group full-width">
                 <label for="wall-loss-val">ロス率 (%)</label>
-                <input type="number" id="wall-loss-val" step="0.1" value="5.0" inputmode="decimal">
+                <input type="number" id="wall-loss-val" step="any" value="5.0" inputmode="decimal">
               </div>
             </div>
           </div>
@@ -478,7 +479,7 @@
             <div class="setting-inputs hidden" id="wall-pump-inputs">
               <div class="input-group full-width">
                 <label for="wall-pump-val">ポンプ打ち加算量 (m³)</label>
-                <input type="number" id="wall-pump-val" step="0.05" value="0.30" inputmode="decimal">
+                <input type="number" id="wall-pump-val" step="any" value="0.30" inputmode="decimal">
               </div>
             </div>
           </div>
@@ -496,11 +497,11 @@
               <div class="input-grid">
                 <div class="input-group">
                   <label for="wall-haunch-h">高さ (m)</label>
-                  <input type="number" id="wall-haunch-h" step="0.1" placeholder="例: 1.50" inputmode="decimal">
+                  <input type="number" id="wall-haunch-h" step="any" placeholder="例: 1.50" inputmode="decimal">
                 </div>
                 <div class="input-group">
                   <label for="wall-haunch-l">入隅からの長さ (m)</label>
-                  <input type="number" id="wall-haunch-l" step="0.1" placeholder="例: 0.30" inputmode="decimal">
+                  <input type="number" id="wall-haunch-l" step="any" placeholder="例: 0.30" inputmode="decimal">
                 </div>
                 <div class="input-group full-width">
                   <label for="wall-haunch-n">(n) 箇所</label>
@@ -522,23 +523,23 @@
             <div class="setting-inputs hidden" id="wall-slab-haunch-inputs">
               <div class="input-group full-width">
                 <label for="wall-slab-haunch-size">ハンチサイズ (m) <span class="input-sublabel">(幅・高さ共通 / 延長L自動)</span></label>
-                <input type="number" id="wall-slab-haunch-size" step="0.05" placeholder="例: 0.15" inputmode="decimal">
+                <input type="number" id="wall-slab-haunch-size" step="any" placeholder="例: 0.15" inputmode="decimal">
               </div>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary full-width" id="wall-modal-save-btn">設定を反映する</button>
+          <button type="button" class="btn btn-primary full-width" id="wall-modal-save-btn">設定を反映する</button>
         </div>
       </div>
     </div>
 
     <!-- 底板 設定モーダル -->
-    <div id="slab-settings-modal" class="modal-overlay hidden">
+    <div id="slab-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="slab-modal-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h3 class="modal-title">⚙️ 底板の計算設定</h3>
-          <button class="modal-close-btn" id="slab-modal-close-btn">✕</button>
+          <h3 class="modal-title" id="slab-modal-title">⚙️ 底板の計算設定</h3>
+          <button type="button" class="modal-close-btn" id="slab-modal-close-btn" aria-label="設定を閉じる">✕</button>
         </div>
         <div class="modal-body">
           <!-- ロス率 -->
@@ -553,7 +554,7 @@
             <div class="setting-inputs" id="slab-loss-inputs">
               <div class="input-group full-width">
                 <label for="slab-loss-val">ロス率 (%)</label>
-                <input type="number" id="slab-loss-val" step="0.1" value="5.0" inputmode="decimal">
+                <input type="number" id="slab-loss-val" step="any" value="5.0" inputmode="decimal">
               </div>
             </div>
           </div>
@@ -570,23 +571,23 @@
             <div class="setting-inputs hidden" id="slab-pump-inputs">
               <div class="input-group full-width">
                 <label for="slab-pump-val">ポンプ打ち加算量 (m³)</label>
-                <input type="number" id="slab-pump-val" step="0.05" value="0.30" inputmode="decimal">
+                <input type="number" id="slab-pump-val" step="any" value="0.30" inputmode="decimal">
               </div>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary full-width" id="slab-modal-save-btn">設定を反映する</button>
+          <button type="button" class="btn btn-primary full-width" id="slab-modal-save-btn">設定を反映する</button>
         </div>
       </div>
     </div>
 
     <!-- 生コン車 設定モーダル -->
-    <div id="truck-settings-modal" class="modal-overlay hidden">
+    <div id="truck-settings-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="truck-modal-title">
       <div class="modal-card">
         <div class="modal-header">
-          <h3 class="modal-title">⚙️ 生コン車の設定</h3>
-          <button class="modal-close-btn" id="truck-modal-close-btn">✕</button>
+          <h3 class="modal-title" id="truck-modal-title">⚙️ 生コン車の設定</h3>
+          <button type="button" class="modal-close-btn" id="truck-modal-close-btn" aria-label="設定を閉じる">✕</button>
         </div>
         <div class="modal-body">
           <!-- ポンプ打ち（1台目ロス） -->
@@ -601,7 +602,7 @@
             <div class="setting-inputs hidden" id="modal-truck-pump-inputs">
               <div class="input-group full-width">
                 <label for="modal-truck-pump-loss">ポンプのロス量 (m³) <span class="input-sublabel">(②の1台目から差引)</span></label>
-                <input type="number" id="modal-truck-pump-loss" step="0.05" value="0.30" inputmode="decimal">
+                <input type="number" id="modal-truck-pump-loss" step="any" value="0.30" inputmode="decimal">
               </div>
               <div class="preset-buttons margin-top-xs">
                 <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="pump" data-val="0.20">0.20 m³</button>
@@ -617,12 +618,12 @@
             <div class="setting-inputs">
               <div class="input-group full-width">
                 <label for="modal-truck-large-cap">大型車容量 (m³)</label>
-                <input type="number" id="modal-truck-large-cap" step="0.05" value="4.25" inputmode="decimal">
+                <input type="number" id="modal-truck-large-cap" step="any" value="4.25" inputmode="decimal">
               </div>
               <div class="preset-buttons margin-top-xs">
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.25">大型 4.25 m³</button>
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.50">大型 4.50 m³</button>
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="5.00">大型 5.00 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.25">大型 4.25 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="4.50">大型 4.50 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="large" data-val="5.00">大型 5.00 m³</button>
               </div>
             </div>
           </div>
@@ -632,28 +633,28 @@
             <div class="setting-inputs">
               <div class="input-group full-width">
                 <label for="modal-truck-small-cap">小型車容量 (m³)</label>
-                <input type="number" id="modal-truck-small-cap" step="0.05" value="1.75" inputmode="decimal">
+                <input type="number" id="modal-truck-small-cap" step="any" value="1.75" inputmode="decimal">
               </div>
               <div class="preset-buttons margin-top-xs">
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="1.75">小型 1.75 m³</button>
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="2.00">小型 2.00 m³</button>
-                <button class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="3.00">中型 3.00 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="1.75">小型 1.75 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="2.00">小型 2.00 m³</button>
+                <button type="button" class="btn btn-xs btn-outline truck-preset-btn" data-target="small" data-val="3.00">中型 3.00 m³</button>
               </div>
             </div>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-primary full-width" id="truck-modal-save-btn">設定を反映する</button>
+          <button type="button" class="btn btn-primary full-width" id="truck-modal-save-btn">設定を反映する</button>
         </div>
       </div>
     </div>
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.3.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.4.0</span></p>
     </footer>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
   </div>
 
   <script type="module" src="js/main.js"></script>
