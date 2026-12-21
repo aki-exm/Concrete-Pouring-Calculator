@@ -306,6 +306,8 @@ const tests = [
       assertClose(table.rows[1].supplyVol, 8.2, 1e-9, '2台目実打設量');
       assertEqual(table.rows[1].isFull, true, '2台目完了フラグ');
       assertClose(table.rows[1].remainderVol, 0.2, 1e-9, '2台目余剰');
+      assertClose(table.rows[0].height + table.rows[0].remainingHeight, 2.0, 1e-6, '1台目の到達高さ＋下がり(残り)が設計高さ一致');
+      assertClose(table.rows[1].remainingHeight, 0, 1e-9, '完了時の下がり(残り)は0');
       assertClose(table.rows[0].deltaHeight + table.rows[1].deltaHeight, 2.0, 1e-6, '増分合計が設計高さ一致');
 
       // 上限打ち切り

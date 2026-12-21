@@ -251,6 +251,7 @@ export class TruckCalculator {
       });
 
       const deltaHeight = Math.max(0, res.height - prevHeight);
+      const remainingHeight = Math.max(0, geom.H0 - res.height);
       const progressPct = Math.min(100, (res.height / geom.H0) * 100);
 
       rows.push({
@@ -260,6 +261,7 @@ export class TruckCalculator {
         supplyVol,
         height: res.height,
         deltaHeight,
+        remainingHeight,
         progressPct,
         isFull: res.isFull,
         remainderVol: res.remainderVol,

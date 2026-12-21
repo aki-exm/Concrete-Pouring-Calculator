@@ -1208,6 +1208,21 @@ input:checked + .toggle-slider:before {
   margin-bottom: 8px;
 }
 
+.height-table-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.height-sort-btn {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  min-height: 28px;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
 .height-table-meta {
   font-size: 0.74rem;
   color: var(--text-muted);

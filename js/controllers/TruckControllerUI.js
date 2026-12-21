@@ -23,6 +23,9 @@ export class TruckControllerUI {
     this.pumpEnabled = false;
     this.pumpLoss = '0.30';
 
+    // 高さ早見表の並び順（'desc': 上が天端/完了・下が1台目 / 'asc': 1台目から順）
+    this.heightTableOrder = 'desc';
+
     // ハンチ等の連動用パラメータ保持
     this.haunchParams = {
       haunchEnabled: false,
@@ -64,6 +67,7 @@ export class TruckControllerUI {
 
     this.truckHeightTableSection = document.getElementById('truck-height-table-section');
     this.truckHeightTableMeta = document.getElementById('truck-height-table-meta');
+    this.truckHeightSortBtn = document.getElementById('truck-height-sort-btn');
     this.truckHeightTableTbody = document.getElementById('truck-height-table-tbody');
     this.truckHeightTableNote = document.getElementById('truck-height-table-note');
 
@@ -151,6 +155,27 @@ export class TruckControllerUI {
     if (this.truckClearBtn) {
       this.truckClearBtn.addEventListener('click', () => this.clear({ withUndo: true }));
     }
+
+    if (this.truckHeightSortBtn) {
+      this.truckHeightSortBtn.addEventListener('click', () => {
+        this.heightTableOrder = this.heightTableOrder === 'desc' ? 'asc' : 'desc';
+        this.updateHeightSortButton();
+        this.renderHeightTable();
+        if (typeof this.onStateChange === 'function') {
+          this.onStateChange();
+        }
+      });
+    }
+    this.updateHeightSortButton();
+  }
+
+  updateHeightSortButton() {
+    if (!this.truckHeightSortBtn) return;
+    const isDesc = this.heightTableOrder === 'desc';
+    this.truckHeightSortBtn.textContent = isDesc ? '↕ 降順' : '↕ 昇順';
+    this.truckHeightSortBtn.title = isDesc
+      ? '降順（上が完了・下が1台目）※タップで昇順へ'
+      : '昇順（1台目から完了順）※タップで降順へ';
   }
 
   updateLabels() {
@@ -336,8 +361,11 @@ export class TruckControllerUI {
     }
 
     this.truckHeightTableTbody.innerHTML = '';
+    const displayRows = this.heightTableOrder === 'desc'
+      ? [...tableData.rows].reverse()
+      : tableData.rows;
     const fragment = document.createDocumentFragment();
-    tableData.rows.forEach((row) => {
+    displayRows.forEach((row) => {
       fragment.appendChild(this.createHeightTableRow(row, currentN));
     });
     this.truckHeightTableTbody.appendChild(fragment);
@@ -381,20 +409,20 @@ export class TruckControllerUI {
       tdHeight.append(strong, deltaSpan);
     }
 
-    const tdStatus = document.createElement('td');
+    const tdRemaining = document.createElement('td');
     if (row.isPumpLossExceeded) {
-      tdStatus.textContent = 'ロス超過';
-      tdStatus.className = 'status-warn';
+      tdRemaining.textContent = 'ロス超過';
+      tdRemaining.className = 'status-warn';
     } else if (row.isFull) {
-      tdStatus.textContent = row.remainderVol > 0.001
-        ? `完了 (余${row.remainderVol.toFixed(2)}m³)`
-        : '完了 (ピッタリ)';
-      tdStatus.className = 'status-done';
+      tdRemaining.textContent = row.remainderVol > 0.001
+        ? `0.00 m (余${row.remainderVol.toFixed(2)}m³)`
+        : '0.00 m (完了)';
+      tdRemaining.className = 'status-done';
     } else {
-      tdStatus.textContent = `${Math.round(row.progressPct)}%`;
+      tdRemaining.textContent = `${row.remainingHeight.toFixed(2)} m`;
     }
 
-    tr.append(tdCount, tdVol, tdHeight, tdStatus);
+    tr.append(tdCount, tdVol, tdHeight, tdRemaining);
     return tr;
   }
 
@@ -467,6 +495,7 @@ export class TruckControllerUI {
       truckWallW2: this.truckWallW2 ? this.truckWallW2.value : '',
       truckPumpEnabled: this.pumpEnabled,
       truckPumpLoss: this.pumpLoss,
+      truckHeightTableOrder: this.heightTableOrder,
       truckHaunchEnabled: this.haunchParams.haunchEnabled,
       truckHaunchH: this.haunchParams.haunchHeight,
       truckHaunchL: this.haunchParams.haunchLength,
@@ -494,6 +523,10 @@ export class TruckControllerUI {
     }
     if (state.truckPumpLoss !== undefined && state.truckPumpLoss !== '') {
       this.pumpLoss = String(state.truckPumpLoss);
+    }
+    if (state.truckHeightTableOrder === 'asc' || state.truckHeightTableOrder === 'desc') {
+      this.heightTableOrder = state.truckHeightTableOrder;
+      this.updateHeightSortButton();
     }
 
     if (state.truckHaunchEnabled !== undefined || state.truckSlabHaunchEnabled !== undefined) {

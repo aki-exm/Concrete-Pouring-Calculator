@@ -452,7 +452,10 @@
           <div id="truck-height-table-section" class="height-table-section hidden">
             <div class="card-header-with-action height-table-header">
               <div class="section-subtitle">📊 台数ごとの打ち上がり高さ早見表</div>
-              <span class="height-table-meta" id="truck-height-table-meta"></span>
+              <div class="height-table-header-right">
+                <span class="height-table-meta" id="truck-height-table-meta"></span>
+                <button type="button" class="btn btn-xs btn-outline height-sort-btn" id="truck-height-sort-btn" aria-label="早見表の並び順を切り替え">↕ 降順</button>
+              </div>
             </div>
             <div class="table-wrapper height-table-wrapper">
               <table class="data-table height-table" aria-label="台数ごとの打ち上がり高さ早見表">
@@ -461,7 +464,7 @@
                     <th>台数</th>
                     <th>実打設量</th>
                     <th>到達高さ (+増分)</th>
-                    <th>状態</th>
+                    <th>下がり (残り)</th>
                   </tr>
                 </thead>
                 <tbody id="truck-height-table-tbody">
@@ -777,7 +780,7 @@
 
     <!-- フッター -->
     <footer class="app-footer">
-      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.5.0</span></p>
+      <p class="footer-copy">打設量計算支援アプリ <span class="app-version">v5.5.1</span></p>
     </footer>
 
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
