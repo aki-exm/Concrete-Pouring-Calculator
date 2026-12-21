@@ -5,6 +5,8 @@
 export class StorageManager {
   static STATE_KEY = 'pour_calc_app_state_v4';
   static DB_KEY = 'pour_calc_wall_db_v4';
+  static AGGREGATE_KEY = 'pour_calc_aggregate_v1';
+  static HISTORY_KEY = 'pour_calc_history_v1';
 
   // 互換読み込み用の旧バージョンキーリスト
   static OLD_STATE_KEYS = ['pour_calculator_state_v3_5', 'pour_calculator_state_v3_0'];
@@ -89,5 +91,37 @@ export class StorageManager {
       StorageManager.OLD_DB_KEYS,
       'DB'
     );
+  }
+
+  /**
+   * 複数箇所の合算リスト状態を保存する
+   * @param {Object} data
+   */
+  static saveAggregate(data) {
+    StorageManager.saveJson(StorageManager.AGGREGATE_KEY, data, 'aggregate');
+  }
+
+  /**
+   * 複数箇所の合算リスト状態を読み込む
+   * @returns {Object|null}
+   */
+  static loadAggregate() {
+    return StorageManager.loadWithMigration(StorageManager.AGGREGATE_KEY, [], 'aggregate');
+  }
+
+  /**
+   * 計算履歴リストを保存する
+   * @param {Array} items
+   */
+  static saveHistory(items) {
+    StorageManager.saveJson(StorageManager.HISTORY_KEY, items, 'history');
+  }
+
+  /**
+   * 計算履歴リストを読み込む
+   * @returns {Array|null}
+   */
+  static loadHistory() {
+    return StorageManager.loadWithMigration(StorageManager.HISTORY_KEY, [], 'history');
   }
 }

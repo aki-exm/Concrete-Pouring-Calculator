@@ -12,10 +12,12 @@ import {
  * 竪壁（たてかべ）計算タブコントローラー
  */
 export class WallController {
-  constructor({ toast, onNavigateToTruck, onStateChange }) {
+  constructor({ toast, onNavigateToTruck, onStateChange, onAddToAggregate, onSaveHistory }) {
     this.toast = toast;
     this.onNavigateToTruck = onNavigateToTruck;
     this.onStateChange = onStateChange;
+    this.onAddToAggregate = onAddToAggregate;
+    this.onSaveHistory = onSaveHistory;
 
     this.currentResult = {
       area: 0,
@@ -76,6 +78,8 @@ export class WallController {
 
     this.wallClearBtn = document.getElementById('wall-clear-btn');
     this.sendToTruckBtn = document.getElementById('send-wall-to-truck-btn');
+    this.wallAddAggregateBtn = document.getElementById('wall-add-aggregate-btn');
+    this.wallSaveHistoryBtn = document.getElementById('wall-save-history-btn');
   }
 
   initEvents() {
@@ -114,6 +118,22 @@ export class WallController {
         }
       });
     }
+
+    if (this.wallAddAggregateBtn) {
+      this.wallAddAggregateBtn.addEventListener('click', () => {
+        if (typeof this.onAddToAggregate === 'function') {
+          this.onAddToAggregate(this.getCalculationSnapshot());
+        }
+      });
+    }
+
+    if (this.wallSaveHistoryBtn) {
+      this.wallSaveHistoryBtn.addEventListener('click', () => {
+        if (typeof this.onSaveHistory === 'function') {
+          this.onSaveHistory(this.getCalculationSnapshot());
+        }
+      });
+    }
   }
 
   /**
@@ -134,6 +154,36 @@ export class WallController {
     if (this.wallW1) this.wallW1.value = w1 > 0 ? w1.toFixed(2) : '';
     if (this.wallW2) this.wallW2.value = w2 > 0 ? w2.toFixed(2) : '';
     this.calculate();
+  }
+
+  /**
+   * 合算リスト・計算履歴へ渡す現在の竪壁スナップショットを生成する
+   * @returns {Object}
+   */
+  getCalculationSnapshot() {
+    const h = parseFloat(this.wallH?.value) || 0;
+    const l = parseFloat(this.wallL?.value) || 0;
+    const w1 = parseFloat(this.wallW1?.value) || 0;
+    const w2 = parseFloat(this.wallW2?.value) || 0;
+    const dimsText = `H${h.toFixed(2)}×L${l.toFixed(2)} W:${w1.toFixed(2)}/${w2.toFixed(2)}`;
+    const lossEnabled = this.wallLossToggle ? this.wallLossToggle.checked : true;
+    const lossVal = this.wallLossVal ? (this.wallLossVal.value || '5.0') : '5.0';
+    const pumpEnabled = this.wallPumpToggle ? this.wallPumpToggle.checked : false;
+    const pumpVal = this.wallPumpVal ? (this.wallPumpVal.value || '0.30') : '0.30';
+
+    return {
+      type: 'wall',
+      label: `竪壁 (H${h.toFixed(2)}×L${l.toFixed(2)})`,
+      dimsText,
+      volNet: this.currentResult.volNet,
+      volLoss: this.currentResult.volLoss,
+      volGross: this.currentResult.volGross,
+      lossEnabled,
+      lossVal,
+      pumpEnabled,
+      pumpVal,
+      state: this.getState()
+    };
   }
 
   /**

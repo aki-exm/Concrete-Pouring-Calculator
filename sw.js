@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pour-calc-v5.4.0';
+const CACHE_NAME = 'pour-calc-v5.5.0';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/models/TruckCalculator.js',
   './js/models/CoordinateParser.js',
   './js/models/RetainingWallDb.js',
+  './js/models/AggregateCalculator.js',
   './js/storage/StorageManager.js',
   './js/ui/Toast.js',
   './js/ui/CanvasRenderer.js',
@@ -25,7 +26,8 @@ const ASSETS = [
   './js/controllers/SlabController.js',
   './js/controllers/CsvController.js',
   './js/controllers/WallDbController.js',
-  './js/controllers/TruckControllerUI.js'
+  './js/controllers/TruckControllerUI.js',
+  './js/controllers/SummaryHistoryController.js'
 ];
 
 // インストール時にHTTPキャッシュをバイパスして最新アセットを取得・保存

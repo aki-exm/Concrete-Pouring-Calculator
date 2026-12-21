@@ -145,8 +145,34 @@ body {
 .header-right-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
+}
+
+.header-summary-btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 0.76rem;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.header-count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: var(--primary-color);
+  color: #fff;
+  font-family: var(--font-numeric);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .header-reset-btn {
@@ -460,6 +486,12 @@ body {
 }
 
 /* ボタン群 */
+.card-sub-actions {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
 .card-actions {
   display: flex;
   gap: 10px;
@@ -1162,5 +1194,237 @@ input:checked + .toggle-slider {
 
 input:checked + .toggle-slider:before {
   transform: translateX(22px);
+}
+
+/* ==========================================================================
+   高さ早見表（生コン車タブ）
+   ========================================================================== */
+.height-table-section {
+  margin-bottom: 20px;
+}
+
+.height-table-header {
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.height-table-meta {
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  font-family: var(--font-numeric);
+}
+
+.height-table-wrapper {
+  max-height: 260px;
+}
+
+.height-table th,
+.height-table td {
+  padding: 8px 8px;
+  font-size: 0.78rem;
+}
+
+.height-table tr.current-truck-row {
+  background-color: rgba(59, 130, 246, 0.22);
+}
+
+.height-table tr.completed-truck-row {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.height-table tr.current-truck-row.completed-truck-row {
+  background-color: rgba(16, 185, 129, 0.24);
+}
+
+.height-delta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.status-done {
+  color: #34d399;
+  font-weight: 700;
+}
+
+.status-warn {
+  color: #fbbf24;
+  font-weight: 700;
+}
+
+.table-footnote {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+
+/* ==========================================================================
+   合算リスト・計算履歴 共通モーダル
+   ========================================================================== */
+.summary-modal-card {
+  max-height: 92vh;
+}
+
+.modal-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 10px 16px;
+  background-color: #162032;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.modal-subtabs .segment-btn {
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+
+.summary-modal-body {
+  padding: 16px;
+  gap: 14px;
+}
+
+.summary-subpanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.record-list-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+#summary-history-panel .record-list-container {
+  max-height: 58vh;
+}
+
+.empty-state-box {
+  padding: 18px 14px;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-color);
+  background-color: rgba(15, 23, 42, 0.45);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.record-item-card {
+  background-color: rgba(15, 23, 42, 0.65);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.record-item-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.record-type-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.record-type-badge.is-wall {
+  background-color: rgba(59, 130, 246, 0.2);
+  color: #93c5fd;
+  border: 1px solid rgba(96, 165, 250, 0.4);
+}
+
+.record-type-badge.is-slab {
+  background-color: rgba(16, 185, 129, 0.18);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+}
+
+.record-memo-input {
+  flex: 1;
+  min-width: 0;
+  background-color: rgba(30, 41, 59, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 6px;
+  padding: 5px 8px;
+  color: var(--text-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-family: var(--font-base);
+}
+
+.record-memo-input:focus {
+  border-color: var(--border-focus);
+  outline: none;
+}
+
+.record-date {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-family: var(--font-numeric);
+}
+
+.record-del-btn {
+  flex-shrink: 0;
+  min-width: 30px;
+  min-height: 30px;
+  padding: 2px 6px;
+}
+
+.record-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 10px;
+  font-size: 0.76rem;
+}
+
+.record-dims {
+  color: var(--text-muted);
+  font-family: var(--font-numeric);
+}
+
+.record-vol {
+  color: var(--text-secondary);
+  font-family: var(--font-numeric);
+  font-weight: 600;
+}
+
+.record-item-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.record-action-compact {
+  flex: 0 0 auto;
+  min-width: 36px;
+  padding: 6px 8px;
+}
+
+.summary-result-box {
+  margin-bottom: 0;
+}
+
+.summary-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.history-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 

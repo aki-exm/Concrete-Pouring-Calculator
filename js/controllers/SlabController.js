@@ -12,10 +12,12 @@ import {
  * 底板（そこいた）計算タブコントローラー
  */
 export class SlabController {
-  constructor({ toast, onNavigateToTruck, onStateChange }) {
+  constructor({ toast, onNavigateToTruck, onStateChange, onAddToAggregate, onSaveHistory }) {
     this.toast = toast;
     this.onNavigateToTruck = onNavigateToTruck;
     this.onStateChange = onStateChange;
+    this.onAddToAggregate = onAddToAggregate;
+    this.onSaveHistory = onSaveHistory;
 
     this.slabMode = 'dim';
     this.currentResult = { volBase: 0, volNet: 0, volLoss: 0, pumpAdd: 0, volGross: 0 };
@@ -60,6 +62,8 @@ export class SlabController {
 
     this.slabClearBtn = document.getElementById('slab-clear-btn');
     this.sendToTruckBtn = document.getElementById('send-slab-to-truck-btn');
+    this.slabAddAggregateBtn = document.getElementById('slab-add-aggregate-btn');
+    this.slabSaveHistoryBtn = document.getElementById('slab-save-history-btn');
   }
 
   initEvents() {
@@ -104,6 +108,62 @@ export class SlabController {
         }
       });
     }
+
+    if (this.slabAddAggregateBtn) {
+      this.slabAddAggregateBtn.addEventListener('click', () => {
+        if (typeof this.onAddToAggregate === 'function') {
+          this.onAddToAggregate(this.getCalculationSnapshot());
+        }
+      });
+    }
+
+    if (this.slabSaveHistoryBtn) {
+      this.slabSaveHistoryBtn.addEventListener('click', () => {
+        if (typeof this.onSaveHistory === 'function') {
+          this.onSaveHistory(this.getCalculationSnapshot());
+        }
+      });
+    }
+  }
+
+  /**
+   * 合算リスト・計算履歴へ渡す現在の底板スナップショットを生成する
+   * @returns {Object}
+   */
+  getCalculationSnapshot() {
+    const lossEnabled = this.slabLossToggle ? this.slabLossToggle.checked : true;
+    const lossVal = this.slabLossVal ? (this.slabLossVal.value || '5.0') : '5.0';
+    const pumpEnabled = this.slabPumpToggle ? this.slabPumpToggle.checked : false;
+    const pumpVal = this.slabPumpVal ? (this.slabPumpVal.value || '0.30') : '0.30';
+
+    let label = '底板';
+    let dimsText = '';
+    if (this.slabMode === 'dim') {
+      const w = parseFloat(this.slabW?.value) || 0;
+      const l = parseFloat(this.slabL?.value) || 0;
+      const t = parseFloat(this.slabT?.value) || 0;
+      label = `底板 (${w.toFixed(2)}×${l.toFixed(2)}×${t.toFixed(2)})`;
+      dimsText = `W${w.toFixed(2)}×L${l.toFixed(2)}×T${t.toFixed(2)}`;
+    } else {
+      const a = parseFloat(this.slabArea?.value) || 0;
+      const t = parseFloat(this.slabT2?.value) || 0;
+      label = `底板 (面積${a.toFixed(2)}×T${t.toFixed(2)})`;
+      dimsText = `A${a.toFixed(2)}m²×T${t.toFixed(2)}`;
+    }
+
+    return {
+      type: 'slab',
+      label,
+      dimsText,
+      volNet: this.currentResult.volNet,
+      volLoss: this.currentResult.volLoss,
+      volGross: this.currentResult.volGross,
+      lossEnabled,
+      lossVal,
+      pumpEnabled,
+      pumpVal,
+      state: this.getState()
+    };
   }
 
   /**

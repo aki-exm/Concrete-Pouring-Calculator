@@ -92,6 +92,34 @@ export class RetainingWallDb {
   }
 
   /**
+   * 既存擁壁データの更新（IDは保持）
+   * @param {number|string} id
+   * @param {Object} updates
+   * @returns {Object|null}
+   */
+  updateItem(id, updates = {}) {
+    const targetStr = String(id);
+    const index = this.items.findIndex(item => String(item.id) === targetStr);
+    if (index === -1) return null;
+
+    const name = String(updates.name ?? '').trim();
+    if (!name) return null;
+
+    const existing = this.items[index];
+    const updated = {
+      id: existing.id,
+      name,
+      totalH: Number(updates.totalH) || 0,
+      stemH: Number(updates.stemH) || 0,
+      w1: Number(updates.w1) || 0,
+      w2: Number(updates.w2) || 0,
+      slabT: Number(updates.slabT) || 0
+    };
+    this.items[index] = updated;
+    return updated;
+  }
+
+  /**
    * ID指定で削除
    * @param {number|string} id
    */

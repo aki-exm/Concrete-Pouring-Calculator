@@ -3,6 +3,7 @@ import { SlabCalculator } from '../js/models/SlabCalculator.js';
 import { TruckCalculator } from '../js/models/TruckCalculator.js';
 import { CoordinateParser } from '../js/models/CoordinateParser.js';
 import { RetainingWallDb } from '../js/models/RetainingWallDb.js';
+import { AggregateCalculator } from '../js/models/AggregateCalculator.js';
 import { EncodingDetector } from '../js/utils/EncodingDetector.js';
 
 function assert(condition, message) {
@@ -281,6 +282,104 @@ const tests = [
       // Shift-JIS で「点」は 0x93 0x5F
       const sjisBytes = new Uint8Array([0x93, 0x5f, 0x2c, 0x31, 0x2c, 0x32]).buffer;
       assertEqual(EncodingDetector.decode(sjisBytes), '点,1,2', 'Shift-JISデコード');
+    }
+  },
+  {
+    name: 'TruckCalculator: 高さ早見表（通常・ポンプ1台目ロス・上限打ち切り・空入力）',
+    fn: () => {
+      // 全高体積: ((0.3 + 0.5)/2) * 2.0 * 10.0 = 8.0 m³
+      // 大型4.25m³ + ポンプ0.30m³ -> 1台目: 3.95m³, 2台目: 8.20m³ (完了・余剰0.20m³)
+      const table = TruckCalculator.calculateHeightTable({
+        largeCap: 4.25,
+        truckType: 'large',
+        pumpEnabled: true,
+        pumpLoss: 0.3,
+        wallH: 2.0,
+        wallW1: 0.3,
+        wallW2: 0.5,
+        wallL: 10.0
+      });
+      assertEqual(table.rows.length, 2, '2台目で全高完了');
+      assertEqual(table.truncated, false, '打ち切りなし');
+      assertClose(table.totalFullVol, 8.0, 1e-9, '全高体積');
+      assertClose(table.rows[0].supplyVol, 3.95, 1e-9, '1台目実打設量');
+      assertClose(table.rows[1].supplyVol, 8.2, 1e-9, '2台目実打設量');
+      assertEqual(table.rows[1].isFull, true, '2台目完了フラグ');
+      assertClose(table.rows[1].remainderVol, 0.2, 1e-9, '2台目余剰');
+      assertClose(table.rows[0].deltaHeight + table.rows[1].deltaHeight, 2.0, 1e-6, '増分合計が設計高さ一致');
+
+      // 上限打ち切り
+      const truncated = TruckCalculator.calculateHeightTable({
+        smallCap: 1.0,
+        truckType: 'small',
+        wallH: 5.0,
+        wallW1: 1.0,
+        wallW2: 1.0,
+        wallL: 10.0,
+        maxTrucks: 5
+      });
+      assertEqual(truncated.rows.length, 5, '上限5台で打ち切り');
+      assertEqual(truncated.truncated, true, 'truncated=true');
+
+      // 空入力
+      const empty = TruckCalculator.calculateHeightTable({ wallH: 0, wallL: 10, wallW1: 0.3, wallW2: 0.5 });
+      assertEqual(empty.rows.length, 0, '寸法不正時は空配列');
+    }
+  },
+  {
+    name: 'AggregateCalculator: 合算集計（ポンプ1回加算）・発注メモ整形・履歴上限',
+    fn: () => {
+      const items = [
+        { type: 'wall', label: '東側竪壁', dimsText: 'H2.00×L10.00', volNet: 8.0, volLoss: 8.4, lossEnabled: true, lossVal: '5.0' },
+        { type: 'slab', label: '底板1工区', dimsText: 'W2.00×L22.00×T0.50', volNet: 22.0, volLoss: 23.1, lossEnabled: true, lossVal: '5.0' }
+      ];
+      const summary = AggregateCalculator.calculateSummary(items, { pumpEnabled: true, pumpVolume: 0.3 });
+      assertEqual(summary.count, 2, '件数');
+      assertClose(summary.totalVolNet, 30.0, 1e-9, '設計合計');
+      assertClose(summary.totalVolWithLoss, 31.5, 1e-9, 'ロス込合計');
+      assertClose(summary.pumpAdd, 0.3, 1e-9, 'ポンプ加算は1回のみ');
+      assertClose(summary.totalOrderVol, 31.8, 1e-9, '発注合計');
+
+      // 0件時はポンプONでも0
+      const emptySummary = AggregateCalculator.calculateSummary([], { pumpEnabled: true, pumpVolume: 0.3 });
+      assertEqual(emptySummary.totalOrderVol, 0, '空リスト時は0');
+
+      const memo = AggregateCalculator.formatOrderMemo(items, summary, {
+        largeCap: 4.25,
+        smallCap: 1.75,
+        pumpEnabled: true,
+        date: new Date(2026, 11, 21)
+      });
+      assert(memo.includes('2026/12/21'), '日付記載');
+      assert(memo.includes('東側竪壁'), '明細1記載');
+      assert(memo.includes('ポンプ打ち加算 (1回): +0.30 m³'), 'ポンプ加算記載');
+      assert(memo.includes('合計必要量: 31.80 m³'), '合計記載');
+
+      const trimmed = AggregateCalculator.trimHistory(Array.from({ length: 60 }, (_, i) => i), 50);
+      assertEqual(trimmed.length, 50, '履歴上限50件');
+      assertEqual(trimmed[0], 0, '最新が先頭維持');
+    }
+  },
+  {
+    name: 'RetainingWallDb: 既存データのID保持更新・バリデーション',
+    fn: () => {
+      const db = new RetainingWallDb();
+      const target = db.items[0];
+      const updated = db.updateItem(target.id, {
+        name: 'H2.0 改訂版',
+        totalH: 2.05,
+        stemH: 1.85,
+        w1: 0.22,
+        w2: 0.24,
+        slabT: 0.25
+      });
+      assert(updated !== null, '更新成功');
+      assertEqual(updated.id, target.id, '元のIDを保持');
+      assertEqual(db.getById(target.id).name, 'H2.0 改訂版', '更新名が反映');
+      assertClose(db.getById(target.id).slabT, 0.25, 1e-9, '更新底板厚が反映');
+
+      assertEqual(db.updateItem(target.id, { name: '   ' }), null, '空名称は拒否');
+      assertEqual(db.updateItem('non-existent-id', { name: 'X' }), null, '存在しないIDはnull');
     }
   }
 ];

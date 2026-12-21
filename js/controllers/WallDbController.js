@@ -14,6 +14,7 @@ export class WallDbController {
 
     this.wallDb = new RetainingWallDb();
     this.selectedDbId = null;
+    this.editingDbId = null;
 
     this.initElements();
     this.initEvents();
@@ -27,6 +28,7 @@ export class WallDbController {
 
     this.dbToggleAddFormBtn = document.getElementById('db-toggle-add-form-btn');
     this.dbAddFormPanel = document.getElementById('db-add-form-panel');
+    this.dbFormTitle = document.getElementById('db-form-title');
     this.dbCancelAddBtn = document.getElementById('db-cancel-add-btn');
     this.dbCountBadge = document.getElementById('db-count-badge');
 
@@ -45,16 +47,24 @@ export class WallDbController {
     this.dbSelectedNameVal = document.getElementById('db-selected-name-val');
     this.dbSendToWallBtn = document.getElementById('db-send-to-wall-btn');
     this.dbSendToSlabBtn = document.getElementById('db-send-to-slab-btn');
+    this.dbEditSelectedBtn = document.getElementById('db-edit-selected-btn');
     this.dbDeleteSelectedBtn = document.getElementById('db-delete-selected-btn');
   }
 
   initEvents() {
     if (this.dbToggleAddFormBtn) {
-      this.dbToggleAddFormBtn.addEventListener('click', () => this.toggleAddForm());
+      this.dbToggleAddFormBtn.addEventListener('click', () => {
+        const isOpen = this.dbAddFormPanel && !this.dbAddFormPanel.classList.contains('hidden');
+        if (isOpen) {
+          this.closeFormPanel();
+        } else {
+          this.openAddForm();
+        }
+      });
     }
 
     if (this.dbCancelAddBtn) {
-      this.dbCancelAddBtn.addEventListener('click', () => this.toggleAddForm(false));
+      this.dbCancelAddBtn.addEventListener('click', () => this.closeFormPanel());
     }
 
     if (this.dbCsvFileLabel && this.dbCsvFileInput) {
@@ -71,7 +81,11 @@ export class WallDbController {
     }
 
     if (this.dbAddItemBtn) {
-      this.dbAddItemBtn.addEventListener('click', () => this.addItem());
+      this.dbAddItemBtn.addEventListener('click', () => this.saveFormItem());
+    }
+
+    if (this.dbEditSelectedBtn) {
+      this.dbEditSelectedBtn.addEventListener('click', () => this.openEditForm());
     }
 
     if (this.dbDeleteSelectedBtn) {
@@ -110,6 +124,51 @@ export class WallDbController {
     if (this.dbExportCsvBtn) {
       this.dbExportCsvBtn.addEventListener('click', () => this.exportCsv());
     }
+  }
+
+  setFormValues(values = {}) {
+    if (this.dbInputName) this.dbInputName.value = values.name ?? '';
+    if (this.dbInputTotalH) this.dbInputTotalH.value = values.totalH ?? '';
+    if (this.dbInputStemH) this.dbInputStemH.value = values.stemH ?? '';
+    if (this.dbInputW1) this.dbInputW1.value = values.w1 ?? '';
+    if (this.dbInputW2) this.dbInputW2.value = values.w2 ?? '';
+    if (this.dbInputSlabT) this.dbInputSlabT.value = values.slabT ?? '';
+  }
+
+  setFormMode(editingItem = null) {
+    this.editingDbId = editingItem ? editingItem.id : null;
+    this.setFormValues(editingItem || {});
+    if (this.dbFormTitle) {
+      this.dbFormTitle.textContent = editingItem
+        ? `擁壁データの編集（${editingItem.name}）`
+        : '新規擁壁データの追加・書き込み';
+    }
+    if (this.dbAddItemBtn) {
+      this.dbAddItemBtn.textContent = editingItem
+        ? '更新を保存 💾'
+        : 'データベースに追加登録 ➕';
+    }
+  }
+
+  openAddForm() {
+    this.setFormMode(null);
+    this.toggleAddForm(true);
+  }
+
+  openEditForm() {
+    const item = this.wallDb.getById(this.selectedDbId);
+    if (!item) return;
+
+    this.setFormMode(item);
+    this.toggleAddForm(true);
+    if (this.dbAddFormPanel) {
+      this.dbAddFormPanel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  closeFormPanel() {
+    this.setFormMode(null);
+    this.toggleAddForm(false);
   }
 
   toggleAddForm(forceOpen) {
@@ -163,7 +222,7 @@ export class WallDbController {
     }
   }
 
-  addItem() {
+  saveFormItem() {
     const name = this.dbInputName ? this.dbInputName.value.trim() : '';
     if (!name) {
       if (this.toast) this.toast.showWarning('⚠️ 規格名・型番を入力してください');
@@ -171,26 +230,33 @@ export class WallDbController {
       return;
     }
 
-    const newItem = this.wallDb.addItem({
-      name: name,
+    const payload = {
+      name,
       totalH: this.dbInputTotalH ? this.dbInputTotalH.value : 0,
       stemH: this.dbInputStemH ? this.dbInputStemH.value : 0,
       w1: this.dbInputW1 ? this.dbInputW1.value : 0,
       w2: this.dbInputW2 ? this.dbInputW2.value : 0,
       slabT: this.dbInputSlabT ? this.dbInputSlabT.value : 0
-    });
+    };
 
+    if (this.editingDbId !== null) {
+      const updated = this.wallDb.updateItem(this.editingDbId, payload);
+      if (!updated) {
+        if (this.toast) this.toast.showWarning('⚠️ 更新対象のデータが見つかりませんでした');
+        return;
+      }
+      this.selectedDbId = updated.id;
+      StorageManager.saveDb(this.wallDb.items);
+      this.closeFormPanel();
+      this.renderTable();
+      if (this.toast) this.toast.show(`擁壁「${name}」を更新しました ✏️`);
+      return;
+    }
+
+    const newItem = this.wallDb.addItem(payload);
     this.selectedDbId = newItem.id;
-
-    if (this.dbInputName) this.dbInputName.value = '';
-    if (this.dbInputTotalH) this.dbInputTotalH.value = '';
-    if (this.dbInputStemH) this.dbInputStemH.value = '';
-    if (this.dbInputW1) this.dbInputW1.value = '';
-    if (this.dbInputW2) this.dbInputW2.value = '';
-    if (this.dbInputSlabT) this.dbInputSlabT.value = '';
-
     StorageManager.saveDb(this.wallDb.items);
-    this.toggleAddForm(false);
+    this.closeFormPanel();
     this.renderTable();
     if (this.toast) this.toast.show(`擁壁「${name}」を追加しました`);
   }
@@ -201,6 +267,9 @@ export class WallDbController {
     if (!item) return;
 
     if (confirm(`「${item.name}」を削除してもよろしいですか？`)) {
+      if (String(this.editingDbId) === String(this.selectedDbId)) {
+        this.closeFormPanel();
+      }
       this.wallDb.removeItem(this.selectedDbId);
       this.selectedDbId = null;
       StorageManager.saveDb(this.wallDb.items);

@@ -62,6 +62,11 @@ export class TruckControllerUI {
     this.truckSupplyVolRes = document.getElementById('truck-supply-vol-res');
     this.truckPossibleHeightRes = document.getElementById('truck-possible-height-res');
 
+    this.truckHeightTableSection = document.getElementById('truck-height-table-section');
+    this.truckHeightTableMeta = document.getElementById('truck-height-table-meta');
+    this.truckHeightTableTbody = document.getElementById('truck-height-table-tbody');
+    this.truckHeightTableNote = document.getElementById('truck-height-table-note');
+
     this.truckLargeLabel = document.getElementById('truck-large-label');
     this.truckSmallLabel = document.getElementById('truck-small-label');
     this.truckOptLarge = document.getElementById('truck-opt-large');
@@ -287,6 +292,121 @@ export class TruckControllerUI {
     if (typeof this.onStateChange === 'function') {
       this.onStateChange();
     }
+
+    this.renderHeightTable();
+  }
+
+  /**
+   * 1台目〜完了までの打ち上がり高さ早見表を描画する
+   */
+  renderHeightTable() {
+    if (!this.truckHeightTableSection || !this.truckHeightTableTbody) return;
+
+    const truckType = this.truckTypeSelect ? this.truckTypeSelect.value : 'large';
+    const currentN = parseInt(this.truckCountN ? this.truckCountN.value : '1', 10) || 0;
+    const singleCap = truckType === 'large'
+      ? (parseFloat(this.largeCap) || 4.25)
+      : (parseFloat(this.smallCap) || 1.75);
+    const vehicleLabel = truckType === 'large' ? `大型 ${singleCap}m³` : `小型 ${singleCap}m³`;
+
+    const tableData = TruckCalculator.calculateHeightTable({
+      largeCap: this.largeCap,
+      smallCap: this.smallCap,
+      truckType,
+      pumpEnabled: this.pumpEnabled,
+      pumpLoss: this.pumpLoss,
+      wallH: this.truckWallH ? this.truckWallH.value : 0,
+      wallW1: this.truckWallW1 ? this.truckWallW1.value : 0,
+      wallW2: this.truckWallW2 ? this.truckWallW2.value : 0,
+      wallL: this.truckWallL ? this.truckWallL.value : 0,
+      ...this.haunchParams,
+      maxTrucks: 20
+    });
+
+    if (tableData.rows.length === 0) {
+      this.truckHeightTableSection.classList.add('hidden');
+      this.truckHeightTableTbody.innerHTML = '';
+      if (this.truckHeightTableNote) this.truckHeightTableNote.classList.add('hidden');
+      return;
+    }
+
+    this.truckHeightTableSection.classList.remove('hidden');
+    if (this.truckHeightTableMeta) {
+      this.truckHeightTableMeta.textContent = `${vehicleLabel} / 全高体積 ${tableData.totalFullVol.toFixed(2)}m³`;
+    }
+
+    this.truckHeightTableTbody.innerHTML = '';
+    const fragment = document.createDocumentFragment();
+    tableData.rows.forEach((row) => {
+      fragment.appendChild(this.createHeightTableRow(row, currentN));
+    });
+    this.truckHeightTableTbody.appendChild(fragment);
+
+    if (this.truckHeightTableNote) {
+      if (tableData.truncated) {
+        this.truckHeightTableNote.textContent = '※ 20台を超過するため20台目まで表示しています。';
+        this.truckHeightTableNote.classList.remove('hidden');
+      } else {
+        this.truckHeightTableNote.classList.add('hidden');
+      }
+    }
+  }
+
+  /**
+   * 高さ早見表の1行DOMを生成する
+   * @param {Object} row
+   * @param {number} currentN
+   * @returns {HTMLTableRowElement}
+   */
+  createHeightTableRow(row, currentN) {
+    const tr = document.createElement('tr');
+    if (row.count === currentN) tr.classList.add('current-truck-row');
+    if (row.isFull) tr.classList.add('completed-truck-row');
+
+    const tdCount = document.createElement('td');
+    tdCount.textContent = `${row.count}台目`;
+
+    const tdVol = document.createElement('td');
+    tdVol.textContent = `${row.supplyVol.toFixed(2)} m³`;
+
+    const tdHeight = document.createElement('td');
+    if (row.isPumpLossExceeded) {
+      tdHeight.textContent = '0.00 m';
+    } else {
+      const strong = document.createElement('strong');
+      strong.textContent = `${row.height.toFixed(2)} m`;
+      const deltaSpan = document.createElement('span');
+      deltaSpan.className = 'height-delta';
+      deltaSpan.textContent = ` (+${row.deltaHeight.toFixed(2)})`;
+      tdHeight.append(strong, deltaSpan);
+    }
+
+    const tdStatus = document.createElement('td');
+    if (row.isPumpLossExceeded) {
+      tdStatus.textContent = 'ロス超過';
+      tdStatus.className = 'status-warn';
+    } else if (row.isFull) {
+      tdStatus.textContent = row.remainderVol > 0.001
+        ? `完了 (余${row.remainderVol.toFixed(2)}m³)`
+        : '完了 (ピッタリ)';
+      tdStatus.className = 'status-done';
+    } else {
+      tdStatus.textContent = `${Math.round(row.progressPct)}%`;
+    }
+
+    tr.append(tdCount, tdVol, tdHeight, tdStatus);
+    return tr;
+  }
+
+  /**
+   * 現在の大型・小型車両容量設定を返す
+   * @returns {{ largeCap: number, smallCap: number }}
+   */
+  getTruckCapacities() {
+    return {
+      largeCap: parseFloat(this.largeCap) || 4.25,
+      smallCap: parseFloat(this.smallCap) || 1.75
+    };
   }
 
   clear({ silent = false, withUndo = false } = {}) {

@@ -1,5 +1,5 @@
 /**
- * コンクリート打設量計算支援アプリ v5.4.0
+ * コンクリート打設量計算支援アプリ v5.5.0
  * メインアプリケーション統合エントリーポイント
  */
 
@@ -10,6 +10,7 @@ import { SlabController } from './controllers/SlabController.js';
 import { CsvController } from './controllers/CsvController.js';
 import { WallDbController } from './controllers/WallDbController.js';
 import { TruckControllerUI } from './controllers/TruckControllerUI.js';
+import { SummaryHistoryController } from './controllers/SummaryHistoryController.js';
 
 document.addEventListener('DOMContentLoaded', () => {
   const toast = new Toast('toast');
@@ -54,7 +55,9 @@ document.addEventListener('DOMContentLoaded', () => {
       switchTab('tab-truck');
       toast.show('竪壁の設計寸法・必要体積を生コン車計算へ送りました 🚚');
     },
-    onStateChange: saveAppState
+    onStateChange: saveAppState,
+    onAddToAggregate: (snapshot) => summaryHistoryCtrl.addToAggregate(snapshot),
+    onSaveHistory: (snapshot) => summaryHistoryCtrl.saveToHistory(snapshot)
   });
 
   // 底板コントローラー
@@ -65,7 +68,9 @@ document.addEventListener('DOMContentLoaded', () => {
       switchTab('tab-truck');
       toast.show('底板の必要体積を生コン車計算へ送りました 🚚');
     },
-    onStateChange: saveAppState
+    onStateChange: saveAppState,
+    onAddToAggregate: (snapshot) => summaryHistoryCtrl.addToAggregate(snapshot),
+    onSaveHistory: (snapshot) => summaryHistoryCtrl.saveToHistory(snapshot)
   });
 
   // 座標CSVコントローラー
@@ -110,6 +115,31 @@ document.addEventListener('DOMContentLoaded', () => {
     onImportFromWall: () => {
       truckCtrl.setImportedWallData(wallCtrl.getTruckTransferData());
       toast.show('竪壁タブから設計寸法（高さ・延長・幅・ハンチ・ポンプ設定）を取得しました 📥');
+    }
+  });
+
+  // 合算リスト＆計算履歴 共通モーダルコントローラー
+  const summaryHistoryCtrl = new SummaryHistoryController({
+    toast,
+    getTruckCapacities: () => truckCtrl.getTruckCapacities(),
+    onSendTotalToTruck: ({ targetVol, count }) => {
+      truckCtrl.setTargetVolume(targetVol);
+      switchTab('tab-truck');
+      toast.show(`合算合計（${count}件・${targetVol.toFixed(2)}m³）を生コン車計算へ送りました 🚚`);
+    },
+    onRestoreWall: (entry) => {
+      if (entry.state) {
+        wallCtrl.setState(entry.state);
+        switchTab('tab-wall');
+        toast.show(`履歴「${entry.label}」を竪壁計算へ復元しました ↩️`);
+      }
+    },
+    onRestoreSlab: (entry) => {
+      if (entry.state) {
+        slabCtrl.setState(entry.state);
+        switchTab('tab-slab');
+        toast.show(`履歴「${entry.label}」を底板計算へ復元しました ↩️`);
+      }
     }
   });
 
