@@ -332,7 +332,7 @@ const tests = [
     name: 'AggregateCalculator: 合算集計（ポンプ1回加算）・発注メモ整形・履歴上限',
     fn: () => {
       const items = [
-        { type: 'wall', label: '東側竪壁', dimsText: 'H2.00×L10.00', volNet: 8.0, volLoss: 8.4, lossEnabled: true, lossVal: '5.0' },
+        { type: 'wall', label: '東側竪壁', dimsText: 'h2.00×L10.00', volNet: 8.0, volLoss: 8.4, lossEnabled: true, lossVal: '5.0' },
         { type: 'slab', label: '底板1工区', dimsText: 'W2.00×L22.00×T0.50', volNet: 22.0, volLoss: 23.1, lossEnabled: true, lossVal: '5.0' }
       ];
       const summary = AggregateCalculator.calculateSummary(items, { pumpEnabled: true, pumpVolume: 0.3 });

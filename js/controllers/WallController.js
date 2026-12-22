@@ -165,7 +165,7 @@ export class WallController {
     const l = parseFloat(this.wallL?.value) || 0;
     const w1 = parseFloat(this.wallW1?.value) || 0;
     const w2 = parseFloat(this.wallW2?.value) || 0;
-    const dimsText = `H${h.toFixed(2)}×L${l.toFixed(2)} W:${w1.toFixed(2)}/${w2.toFixed(2)}`;
+    const dimsText = `h${h.toFixed(2)}×L${l.toFixed(2)} W:${w1.toFixed(2)}/${w2.toFixed(2)}`;
     const lossEnabled = this.wallLossToggle ? this.wallLossToggle.checked : true;
     const lossVal = this.wallLossVal ? (this.wallLossVal.value || '5.0') : '5.0';
     const pumpEnabled = this.wallPumpToggle ? this.wallPumpToggle.checked : false;
@@ -173,7 +173,7 @@ export class WallController {
 
     return {
       type: 'wall',
-      label: `竪壁 (H${h.toFixed(2)}×L${l.toFixed(2)})`,
+      label: `竪壁 (h${h.toFixed(2)}×L${l.toFixed(2)})`,
       dimsText,
       volNet: this.currentResult.volNet,
       volLoss: this.currentResult.volLoss,
