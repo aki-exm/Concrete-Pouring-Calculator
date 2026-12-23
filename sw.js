@@ -1,4 +1,5 @@
-const CACHE_NAME = 'pour-calc-v5.5.2';
+const CACHE_PREFIX = 'pour-calc-';
+const CACHE_NAME = 'pour-calc-v5.5.3';
 const ASSETS = [
   './',
   './index.html',
@@ -63,7 +64,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME) {
             console.log('[Service Worker] Removing old cache:', key);
             return caches.delete(key);
           }
